@@ -7,6 +7,7 @@ import '../../domain/url_parser.dart';
 import '../../download_controller.dart';
 import '../strings.dart';
 import '../theme.dart';
+import 'app_scaffold.dart';
 
 Future<void> showAddSheet(
   BuildContext context,
@@ -18,7 +19,10 @@ Future<void> showAddSheet(
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: AppColors.background,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: AppColors.sheet,
+    constraints: const BoxConstraints(maxWidth: AppScaffold.maxWidth),
     builder: (context) => AddSheet(model: model, controller: controller),
   );
 }
@@ -95,11 +99,12 @@ class _AddSheetState extends State<AddSheet> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    final gutter = pageGutter(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpace.s16,
-        AppSpace.s16,
-        AppSpace.s16,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        gutter,
+        0,
+        gutter,
         AppSpace.s16 + bottom,
       ),
       child: Column(
@@ -111,7 +116,14 @@ class _AddSheetState extends State<AddSheet> {
           if (widget.model.nothingFound)
             const Padding(
               padding: EdgeInsets.only(bottom: AppSpace.s12),
-              child: Text(Fa.noLink, style: TextStyle(fontSize: 14)),
+              child: Text(
+                Fa.noLink,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: AppColors.meta,
+                ),
+              ),
             ),
           if (_links.isNotEmpty)
             Flexible(
@@ -127,12 +139,31 @@ class _AddSheetState extends State<AddSheet> {
                           : (value) => setState(() {
                               link.selected = value ?? false;
                             }),
+                      controlAffinity: ListTileControlAffinity.leading,
                       title: Text(
                         link.url,
                         textDirection: TextDirection.ltr,
-                        style: const TextStyle(fontSize: 12),
+                        textAlign: TextAlign.left,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.4,
+                          color: link.blocked
+                              ? AppColors.meta
+                              : AppColors.ink,
+                        ),
                       ),
-                      controlAffinity: ListTileControlAffinity.leading,
+                      subtitle: link.blocked
+                          ? const Text(
+                              Fa.alreadyQueued,
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.4,
+                                color: AppColors.meta,
+                              ),
+                            )
+                          : null,
                     ),
                 ],
               ),
@@ -142,18 +173,24 @@ class _AddSheetState extends State<AddSheet> {
             controller: _field,
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.left,
+            keyboardType: TextInputType.url,
             onChanged: (_) => setState(() => _error = null),
             decoration: InputDecoration(
+              labelText: Fa.linkLabel,
               hintText: Fa.linkHint,
               errorText: _error,
-              isDense: true,
-              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: AppSpace.s16),
           FilledButton(
             onPressed: _busy || _count == 0 ? null : _submit,
-            child: Text('${Fa.add} (${toPersianDigits('$_count')})'),
+            child: _busy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text('${Fa.add} (${toPersianDigits('$_count')})'),
           ),
         ],
       ),

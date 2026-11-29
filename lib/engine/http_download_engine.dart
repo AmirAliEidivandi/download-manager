@@ -80,7 +80,7 @@ class HttpDownloadEngine {
     }
     final client = HttpClient();
     client.connectionTimeout = const Duration(seconds: 30);
-    client.userAgent = 'DownloadManager/0.1.0';
+    client.userAgent = 'DownloadManager/0.2.0';
     var received = 0;
     int? total;
     String? responseEtag = etag;

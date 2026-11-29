@@ -5,7 +5,10 @@ abstract final class Fa {
   static const add = 'افزودن';
   static const settings = 'تنظیمات';
   static const empty = 'هنوز دانلودی ندارید';
+  static const emptyHint = 'لینک را کپی کنید یا بنویسید';
+  static const filterEmpty = 'موردی در این فهرست نیست';
   static const addFromClipboard = 'افزودن از کلیپ‌بورد';
+  static const linkLabel = 'لینک';
   static const noLink = 'لینکی پیدا نشد';
   static const invalidLink = 'لینک نامعتبر است';
   static const alreadyQueued = 'این لینک در صف است';

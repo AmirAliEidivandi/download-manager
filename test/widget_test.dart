@@ -2,11 +2,15 @@ import 'package:download_manager/app.dart';
 import 'package:download_manager/data/database.dart';
 import 'package:download_manager/data/repositories.dart';
 import 'package:download_manager/domain/app_settings.dart';
+import 'package:download_manager/domain/byte_format.dart';
+import 'package:download_manager/domain/download_status.dart';
+import 'package:download_manager/domain/download_task.dart';
 import 'package:download_manager/download_controller.dart';
 import 'package:download_manager/engine/download_destination.dart';
 import 'package:download_manager/platform/storage_gateway.dart';
 import 'package:download_manager/ui/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('empty home offers clipboard add', (tester) async {
@@ -21,6 +25,81 @@ void main() {
     expect(find.text(Fa.appName), findsOneWidget);
     expect(find.text(Fa.empty), findsOneWidget);
     expect(find.text(Fa.addFromClipboard), findsOneWidget);
+    expect(find.text(Fa.emptyHint), findsOneWidget);
+    await database.close();
+  });
+
+  testWidgets('phone layout shows a finished row and filters', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final database = AppDatabase.memory();
+    final tasks = TaskRepository(database);
+    final now = DateTime.utc(2026, 11, 29);
+    await tasks.upsert(
+      DownloadTask(
+        id: 'task-1',
+        url: 'https://example.com/notes.pdf',
+        fileName: 'یادداشت.pdf',
+        directory: 'path:C:/Downloads',
+        status: DownloadStatus.completed,
+        bytesReceived: 120,
+        totalBytes: 120,
+        etag: null,
+        lastModified: null,
+        resumable: false,
+        errorMessage: null,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    final controller = DownloadController(
+      tasks: tasks,
+      settingsRepository: SettingsRepository(database),
+      storage: _FakeStorage(),
+    );
+    await controller.init();
+    await tester.pumpWidget(DownloadApp(controller: controller));
+    await tester.pump();
+
+    expect(find.text('یادداشت.pdf'), findsOneWidget);
+    expect(find.text('${toPersianDigits('100')}٪'), findsOneWidget);
+    expect(find.text(Fa.openFile), findsOneWidget);
+    expect(find.text(Fa.showInFolder), findsOneWidget);
+    expect(find.text(Fa.delete), findsOneWidget);
+    expect(
+      tester.getCenter(find.widgetWithText(TextButton, Fa.all)).dx,
+      greaterThan(
+        tester.getCenter(find.widgetWithText(TextButton, Fa.failed)).dx,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.widgetWithText(TextButton, Fa.failed));
+    await tester.pump();
+    expect(find.text('یادداشت.pdf'), findsNothing);
+    expect(find.text(Fa.filterEmpty), findsOneWidget);
+
+    tester.view.physicalSize = const Size(780, 360);
+    await tester.pumpWidget(DownloadApp(controller: controller));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip(Fa.settings));
+    await tester.pumpAndSettle();
+    expect(find.text(Fa.saveFolder), findsOneWidget);
+    expect(find.text(Fa.concurrency), findsOneWidget);
+    expect(
+      tester.getCenter(find.text(toPersianDigits('1'))).dx,
+      greaterThan(tester.getCenter(find.text(toPersianDigits('5'))).dx),
+    );
+    await tester.tap(find.text(toPersianDigits('4')));
+    await tester.pumpAndSettle();
+    expect(controller.settings.maxConcurrent, 4);
+    expect(tester.takeException(), isNull);
+
     await database.close();
   });
 }

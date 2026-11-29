@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/byte_format.dart';
 import '../../domain/download_status.dart';
 import '../../domain/download_task.dart';
 import '../../download_controller.dart';
 import '../strings.dart';
 import '../theme.dart';
+import 'transfer_bar.dart';
 
 class DownloadRow extends StatelessWidget {
   const DownloadRow({
@@ -25,51 +27,102 @@ class DownloadRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final speed = controller.speedLabel(task.id);
-    final knownTotal = task.totalBytes != null && task.totalBytes! > 0;
+    final gutter = pageGutter(context);
+    final percent = percentLabel(task);
+    final tone = statusColor(task.status);
     return DecoratedBox(
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.hairline)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s16,
-          vertical: AppSpace.s12,
+        padding: EdgeInsetsDirectional.fromSTEB(
+          gutter,
+          AppSpace.s12,
+          gutter,
+          AppSpace.s8,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              task.fileName,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    task.fileName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      height: 1.35,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ),
+                if (percent != null) ...[
+                  const SizedBox(width: AppSpace.s12),
+                  Text(
+                    percent,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontSize: 20,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                      color: tone,
+                    ),
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: AppSpace.s4),
             Text(
               statusLabel(task.status),
-              style: TextStyle(fontSize: 12, color: statusColor(task.status)),
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+                color: tone,
+              ),
             ),
             if (task.errorMessage != null) ...[
               const SizedBox(height: AppSpace.s4),
               Text(
                 task.errorMessage!,
-                style: const TextStyle(fontSize: 12, color: AppColors.danger),
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.45,
+                  color: AppColors.danger,
+                ),
               ),
             ],
             const SizedBox(height: AppSpace.s8),
-            LinearProgressIndicator(
-              minHeight: AppSpace.s4,
-              value: knownTotal
-                  ? (task.bytesReceived / task.totalBytes!).clamp(0, 1)
-                  : null,
-              backgroundColor: AppColors.hairline,
-              color: AppColors.accent,
-            ),
+            TransferBar(value: transferValue(task), color: tone),
             const SizedBox(height: AppSpace.s8),
-            Text(
-              [controller.progressLabel(task), ?speed].join('  '),
-              style: const TextStyle(fontSize: 12, color: AppColors.meta),
+            Wrap(
+              spacing: AppSpace.s12,
+              runSpacing: AppSpace.s4,
+              children: [
+                Text(
+                  controller.progressLabel(task),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    height: 1.45,
+                    color: AppColors.meta,
+                  ),
+                ),
+                if (speed != null)
+                  Text(
+                    speed,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.45,
+                      color: AppColors.meta,
+                    ),
+                  ),
+              ],
             ),
-            const SizedBox(height: AppSpace.s4),
-            Wrap(spacing: AppSpace.s4, children: _actions()),
+            Wrap(spacing: AppSpace.s8, children: _actions()),
           ],
         ),
       ),
@@ -109,11 +162,31 @@ class DownloadRow extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        foregroundColor: danger ? AppColors.danger : AppColors.accent,
-        visualDensity: VisualDensity.compact,
-        textStyle: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 14),
+        foregroundColor: danger ? AppColors.danger : AppColors.ink,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
+        visualDensity: VisualDensity.standard,
       ),
       child: Text(label),
     );
   }
+}
+
+String? percentLabel(DownloadTask task) {
+  if (task.status == DownloadStatus.completed) {
+    return '${toPersianDigits('100')}٪';
+  }
+  final total = task.totalBytes;
+  if (total == null || total <= 0) return null;
+  final pct = ((task.bytesReceived / total) * 100).round().clamp(0, 100);
+  return '${toPersianDigits('$pct')}٪';
+}
+
+double? transferValue(DownloadTask task) {
+  if (task.status == DownloadStatus.completed) return 1;
+  final total = task.totalBytes;
+  if (total != null && total > 0) {
+    return (task.bytesReceived / total).clamp(0, 1).toDouble();
+  }
+  if (task.status == DownloadStatus.downloading) return null;
+  return 0;
 }

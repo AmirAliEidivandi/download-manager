@@ -4,6 +4,7 @@ import '../../domain/byte_format.dart';
 import '../../download_controller.dart';
 import '../strings.dart';
 import '../theme.dart';
+import '../widgets/app_scaffold.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.controller});
@@ -16,48 +17,115 @@ class SettingsPage extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final label = controller.location?.label ?? '';
-        return Scaffold(
-          appBar: AppBar(title: const Text(Fa.settings)),
-          body: ListView(
-            padding: const EdgeInsets.all(AppSpace.s16),
-            children: [
-              Text(Fa.saveFolder, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: AppSpace.s8),
-              Text(
-                label,
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.left,
-                style: const TextStyle(fontSize: 14),
+        final gutter = pageGutter(context);
+        return AppScaffold(
+          title: const Text(Fa.settings),
+          body: SafeArea(
+            top: false,
+            child: ListView(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                gutter,
+                AppSpace.s16,
+                gutter,
+                AppSpace.s24,
               ),
-              const SizedBox(height: AppSpace.s8),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: OutlinedButton(
-                  onPressed: controller.changeSaveLocation,
-                  child: const Text(Fa.changeFolder),
+              children: [
+                Text(
+                  Fa.saveFolder,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ),
-              const SizedBox(height: AppSpace.s24),
-              Text(
-                Fa.concurrency,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: AppSpace.s12),
-              Wrap(
-                spacing: AppSpace.s8,
-                children: [
-                  for (var value = 1; value <= 5; value++)
-                    ChoiceChip(
-                      label: Text(toPersianDigits('$value')),
-                      selected: controller.settings.maxConcurrent == value,
-                      onSelected: (_) => controller.setMaxConcurrent(value),
+                const SizedBox(height: AppSpace.s8),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.field,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpace.s12),
+                    child: SelectableText(
+                      label,
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.left,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.5,
+                        color: AppColors.ink,
+                      ),
                     ),
-                ],
-              ),
-            ],
+                  ),
+                ),
+                const SizedBox(height: AppSpace.s12),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton(
+                    onPressed: controller.changeSaveLocation,
+                    child: const Text(Fa.changeFolder),
+                  ),
+                ),
+                const SizedBox(height: AppSpace.s24),
+                Text(
+                  Fa.concurrency,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpace.s12),
+                Wrap(
+                  spacing: AppSpace.s8,
+                  runSpacing: AppSpace.s8,
+                  children: [
+                    for (var value = 1; value <= 5; value++)
+                      _ConcurrencyChoice(
+                        value: value,
+                        selected: controller.settings.maxConcurrent == value,
+                        onSelected: () => controller.setMaxConcurrent(value),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
     );
+  }
+}
+
+class _ConcurrencyChoice extends StatelessWidget {
+  const _ConcurrencyChoice({
+    required this.value,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final int value;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final digit = toPersianDigits('$value');
+    final child = Text(
+      digit,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+    );
+    final button = selected
+        ? FilledButton(
+            onPressed: onSelected,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: child,
+          )
+        : OutlinedButton(
+            onPressed: onSelected,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: child,
+          );
+    return Semantics(selected: selected, child: button);
   }
 }

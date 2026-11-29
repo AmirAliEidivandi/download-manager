@@ -21,7 +21,10 @@ class DownloadApp extends StatelessWidget {
       builder: (context, child) {
         return Directionality(
           textDirection: TextDirection.rtl,
-          child: child ?? const SizedBox.shrink(),
+          child: ColoredBox(
+            color: AppColors.margin,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       home: HomePage(controller: controller),
