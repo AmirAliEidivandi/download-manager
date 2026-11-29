@@ -9,11 +9,11 @@ plugins {
 val keystoreBase64 = System.getenv("KEYSTORE_BASE64")
 val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
 val keyAliasEnv = System.getenv("KEY_ALIAS")
-val keyPassword = System.getenv("KEY_PASSWORD")
+val releaseKeyPassword = System.getenv("KEY_PASSWORD")
 val hasReleaseKeystore = !keystoreBase64.isNullOrBlank() &&
     !keystorePassword.isNullOrBlank() &&
     !keyAliasEnv.isNullOrBlank() &&
-    !keyPassword.isNullOrBlank()
+    !releaseKeyPassword.isNullOrBlank()
 
 val releaseKeystore = layout.buildDirectory.file("release.keystore").get().asFile
 if (hasReleaseKeystore) {
@@ -37,7 +37,7 @@ android {
                 storeFile = releaseKeystore
                 storePassword = keystorePassword!!
                 keyAlias = keyAliasEnv!!
-                keyPassword = keyPassword!!
+                keyPassword = releaseKeyPassword!!
             }
         }
     }
