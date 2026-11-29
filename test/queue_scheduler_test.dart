@@ -1,0 +1,124 @@
+import 'package:download_manager/domain/download_status.dart';
+import 'package:download_manager/domain/download_task.dart';
+import 'package:download_manager/domain/queue_scheduler.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final scheduler = QueueScheduler();
+  final now = DateTime.utc(2026, 11, 29, 12);
+
+  DownloadTask task(
+    String id,
+    DownloadStatus status,
+    DateTime created, {
+    String url = 'https://example.com/file',
+  }) {
+    return DownloadTask(
+      id: id,
+      url: '$url/$id',
+      fileName: '$id.bin',
+      directory: 'path:C:/Downloads',
+      status: status,
+      bytesReceived: 10,
+      totalBytes: 100,
+      etag: '"e"',
+      lastModified: 'Mon',
+      resumable: true,
+      errorMessage: status == DownloadStatus.failed ? 'خطا' : null,
+      createdAt: created,
+      updatedAt: created,
+    );
+  }
+
+  test('startup requeues downloading tasks and keeps paused tasks', () {
+    final tasks = [
+      task('a', DownloadStatus.downloading, DateTime.utc(2026, 1, 2)),
+      task('b', DownloadStatus.queued, DateTime.utc(2026, 1, 3)),
+      task('c', DownloadStatus.paused, DateTime.utc(2026, 1, 1)),
+      task('d', DownloadStatus.downloading, DateTime.utc(2026, 1, 4)),
+    ];
+    final plan = scheduler.reconcileStartup(tasks, 1, now);
+    expect(plan.toStart, ['a']);
+    expect(statusOf(plan, 'a'), DownloadStatus.downloading);
+    expect(statusOf(plan, 'b'), DownloadStatus.queued);
+    expect(statusOf(plan, 'c'), DownloadStatus.paused);
+    expect(statusOf(plan, 'd'), DownloadStatus.queued);
+    expect(plan.tasks.where((item) => item.status == DownloadStatus.downloading), hasLength(1));
+  });
+
+  test('pause frees the slot for the oldest queued task', () {
+    final tasks = [
+      task('a', DownloadStatus.downloading, DateTime.utc(2026, 1, 1)),
+      task('b', DownloadStatus.queued, DateTime.utc(2026, 1, 2)),
+      task('c', DownloadStatus.queued, DateTime.utc(2026, 1, 3)),
+    ];
+    final plan = scheduler.pause(tasks, 'a', 1, now);
+    expect(plan.toStop, ['a']);
+    expect(statusOf(plan, 'a'), DownloadStatus.paused);
+    expect(plan.toStart, ['b']);
+    expect(statusOf(plan, 'c'), DownloadStatus.queued);
+  });
+
+  test('resume starts a paused task only when a slot is free', () {
+    final paused = [
+      task('a', DownloadStatus.paused, DateTime.utc(2026, 1, 1)),
+    ];
+    final started = scheduler.resume(paused, 'a', 2, now);
+    expect(started.toStart, ['a']);
+
+    final full = [
+      task('live', DownloadStatus.downloading, DateTime.utc(2026, 1, 1)),
+      task('a', DownloadStatus.paused, DateTime.utc(2026, 1, 2)),
+    ];
+    final waiting = scheduler.resume(full, 'a', 1, now);
+    expect(waiting.toStart, isEmpty);
+    expect(statusOf(waiting, 'a'), DownloadStatus.queued);
+    expect(
+      waiting.tasks.where((item) => item.status == DownloadStatus.downloading),
+      hasLength(1),
+    );
+  });
+
+  test('complete, fail, and cancel keep fifo and the concurrency cap', () {
+    final tasks = [
+      task('a', DownloadStatus.downloading, DateTime.utc(2026, 1, 1)),
+      task('b', DownloadStatus.queued, DateTime.utc(2026, 1, 2)),
+      task('c', DownloadStatus.queued, DateTime.utc(2026, 1, 3)),
+    ];
+    final done = scheduler.complete(tasks, 'a', 1, now);
+    expect(statusOf(done, 'a'), DownloadStatus.completed);
+    expect(done.toStart, ['b']);
+
+    final failed = scheduler.fail(tasks, 'a', 'فایل پیدا نشد', 1, now);
+    expect(statusOf(failed, 'a'), DownloadStatus.failed);
+    expect(failed.tasks.firstWhere((item) => item.id == 'a').errorMessage, 'فایل پیدا نشد');
+    expect(failed.tasks.firstWhere((item) => item.id == 'a').bytesReceived, 10);
+    expect(failed.toStart, ['b']);
+
+    final canceled = scheduler.cancel(tasks, 'a', 1, now);
+    expect(canceled.tasks.map((item) => item.id), isNot(contains('a')));
+    expect(canceled.toStop, ['a']);
+    expect(canceled.toStart, ['b']);
+    expect(
+      canceled.tasks.where((item) => item.status == DownloadStatus.downloading),
+      hasLength(1),
+    );
+  });
+
+  test('retry keeps received bytes and waits when the queue is full', () {
+    final tasks = [
+      task('live', DownloadStatus.downloading, DateTime.utc(2026, 1, 1)),
+      task('bad', DownloadStatus.failed, DateTime.utc(2026, 1, 2)),
+    ];
+    final plan = scheduler.retry(tasks, 'bad', 1, now);
+    final retried = plan.tasks.firstWhere((item) => item.id == 'bad');
+    expect(retried.status, DownloadStatus.queued);
+    expect(retried.bytesReceived, 10);
+    expect(retried.errorMessage, isNull);
+    expect(plan.toStart, isEmpty);
+  });
+}
+
+DownloadStatus statusOf(QueuePlan plan, String id) {
+  return plan.tasks.firstWhere((task) => task.id == id).status;
+}

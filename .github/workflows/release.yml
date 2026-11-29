@@ -1,0 +1,188 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Enable symlink support
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" -Force | Out-Null
+          Set-ItemProperty -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" -Name "AllowDevelopmentWithoutDevLicense" -Value 1 -Type DWord
+          $dir = Join-Path $env:RUNNER_TEMP "symlink-test"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          $target = Join-Path $dir "target.txt"
+          Set-Content -Path $target -Value "ok"
+          $link = Join-Path $dir "link.txt"
+          New-Item -ItemType SymbolicLink -Path $link -Target $target | Out-Null
+          if ((Get-Content $link -Raw).Trim() -ne "ok") { throw "symlink read failed" }
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.1"
+          cache: true
+
+      - name: Flutter doctor
+        run: flutter doctor -v
+        continue-on-error: true
+
+      - name: Build Windows release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          flutter config --enable-windows-desktop
+          flutter pub get
+          flutter build windows --release
+          $exe = "build\windows\x64\runner\Release\download_manager.exe"
+          if (-not (Test-Path $exe)) { throw "missing $exe" }
+          Get-Item $exe | Format-List FullName, Length
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = Join-Path $env:RUNNER_TEMP "innosetup.exe"
+          Invoke-WebRequest -Uri "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe" -OutFile $installer
+          $proc = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw "Inno Setup installer exited $($proc.ExitCode)" }
+
+      - name: Build per-user installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          $iscc = Get-ChildItem -Path "${env:ProgramFiles}","${env:ProgramFiles(x86)}" -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $iscc) { throw "ISCC.exe not found" }
+          Write-Host "Using $iscc"
+          & $iscc "installer\setup.iss" "/DMyAppVersion=$version"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
+          Get-ChildItem "build\installer" | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: build/installer/DownloadManager-Setup-*.exe
+          if-no-files-found: error
+          compression-level: 0
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.1"
+          cache: true
+
+      - name: Flutter doctor
+        run: flutter doctor -v
+        continue-on-error: true
+
+      - name: Build arm64 release APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x android/gradlew
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64 --split-per-abi
+          find build/app/outputs/flutter-apk -type f -name "*.apk" -printf "%p %s\n"
+
+      - name: Rename APK
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          src="$(find build/app/outputs/flutter-apk -name '*arm64-v8a*.apk' -print | head -n 1)"
+          if [ -z "$src" ]; then
+            echo "arm64 apk not found"
+            find build/app/outputs -type f -print
+            exit 1
+          fi
+          cp "$src" "DownloadManager-${version}-arm64-v8a.apk"
+          ls -lh "DownloadManager-${version}-arm64-v8a.apk"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-apk
+          path: DownloadManager-*-arm64-v8a.apk
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(artifacts/*)
+          echo "assets: ${#files[@]}"
+          if [ "${#files[@]}" -ne 2 ]; then
+            ls -la artifacts
+            echo "expected the installer and the arm64 apk"
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            size="$(stat -c%s "$f")"
+            echo "$f $size"
+            if [ "$size" -lt 5000000 ]; then
+              echo "asset is too small to be a real build"
+              exit 1
+            fi
+          done
+          version="${GITHUB_REF_NAME#v}"
+          notes="$(cat <<EOF
+نسخه ${version}
+
+- DownloadManager-Setup-${version}.exe
+- DownloadManager-${version}-arm64-v8a.apk
+EOF
+)"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+              --title "$GITHUB_REF_NAME" \
+              --notes "$notes" \
+              --verify-tag
+          fi
+          gh release view "$GITHUB_REF_NAME" --json url,assets

@@ -1,0 +1,523 @@
+// ignore_for_file: prefer_initializing_formals
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import 'data/repositories.dart';
+import 'domain/add_candidates.dart';
+import 'domain/app_settings.dart';
+import 'domain/byte_format.dart';
+import 'domain/download_errors.dart';
+import 'domain/download_status.dart';
+import 'domain/download_task.dart';
+import 'domain/filename.dart';
+import 'domain/queue_scheduler.dart';
+import 'domain/speed_estimator.dart';
+import 'domain/url_parser.dart';
+import 'engine/download_destination.dart';
+import 'engine/http_download_engine.dart';
+import 'platform/storage_gateway.dart';
+
+enum _StopReason { none, pause, cancel, quit }
+
+class _Job {
+  _StopReason reason = _StopReason.none;
+  late final Future<void> done;
+}
+
+class DownloadController extends ChangeNotifier {
+  DownloadController({
+    required TaskRepository tasks,
+    required SettingsRepository settingsRepository,
+    required StorageGateway storage,
+    HttpDownloadEngine? engine,
+    QueueScheduler? scheduler,
+    Uuid? uuid,
+  }) : _tasks = tasks,
+       _settingsRepository = settingsRepository,
+       _storage = storage,
+       _engine = engine ?? HttpDownloadEngine(),
+       _scheduler = scheduler ?? QueueScheduler(),
+       _uuid = uuid ?? const Uuid();
+
+  final TaskRepository _tasks;
+  final SettingsRepository _settingsRepository;
+  final StorageGateway _storage;
+  final HttpDownloadEngine _engine;
+  final QueueScheduler _scheduler;
+  final Uuid _uuid;
+  final SpeedEstimator _speed = SpeedEstimator();
+  final Map<String, _Job> _jobs = {};
+
+  List<DownloadTask> tasks = [];
+  AppSettings settings = const AppSettings(
+    maxConcurrent: AppSettings.defaultMaxConcurrent,
+    saveLocator: null,
+    saveLabel: null,
+  );
+  SaveLocation? location;
+  Timer? _saveTimer;
+  final Set<String> _dirty = {};
+
+  bool get hasActiveDownload =>
+      tasks.any((task) => task.status == DownloadStatus.downloading);
+
+  Future<void> syncPlatform() => _syncForeground();
+
+  double? speedOf(String id) => _speed.bytesPerSecond(id, DateTime.now());
+
+  String progressLabel(DownloadTask task) {
+    return formatProgress(task.bytesReceived, task.totalBytes);
+  }
+
+  String? speedLabel(String id) {
+    if (_find(id)?.status != DownloadStatus.downloading) return null;
+    final speed = speedOf(id);
+    if (speed == null) return null;
+    return formatSpeed(speed);
+  }
+
+  Future<void> init() async {
+    tasks = await _tasks.all();
+    settings = await _settingsRepository.load();
+    location = await _resolveLocation();
+    final plan = _scheduler.reconcileStartup(
+      tasks,
+      settings.maxConcurrent,
+      DateTime.now(),
+    );
+    await _apply(plan);
+  }
+
+  Future<int> addUrls(List<String> urls) async {
+    final save = await _resolveLocation();
+    final now = DateTime.now();
+    final created = <DownloadTask>[];
+    for (final url in urls) {
+      if (!isHttpUrl(url)) continue;
+      if (urlIsBlocked(url, tasks)) continue;
+      final id = _uuid.v4();
+      final desired = resolveFileName(url: url, id: id);
+      final name = await _uniqueName(save.locator, desired, ignoreId: id);
+      final createdAt = now.add(Duration(microseconds: created.length));
+      final task = DownloadTask(
+        id: id,
+        url: url,
+        fileName: name,
+        directory: save.locator,
+        status: DownloadStatus.queued,
+        bytesReceived: 0,
+        totalBytes: null,
+        etag: null,
+        lastModified: null,
+        resumable: false,
+        errorMessage: null,
+        createdAt: createdAt,
+        updatedAt: createdAt,
+      );
+      created.add(task);
+      tasks = [...tasks, task];
+    }
+    if (created.isEmpty) return 0;
+    await _tasks.upsertAll(created);
+    final plan = _scheduler.fill(tasks, settings.maxConcurrent, DateTime.now());
+    await _apply(plan);
+    return created.length;
+  }
+
+  Future<void> pause(String id) async {
+    _jobs[id]?.reason = _StopReason.pause;
+    final plan = _scheduler.pause(
+      tasks,
+      id,
+      settings.maxConcurrent,
+      DateTime.now(),
+    );
+    await _apply(plan);
+  }
+
+  Future<void> resume(String id) async {
+    final plan = _scheduler.resume(
+      tasks,
+      id,
+      settings.maxConcurrent,
+      DateTime.now(),
+    );
+    await _apply(plan);
+  }
+
+  Future<void> retry(String id) async {
+    final plan = _scheduler.retry(
+      tasks,
+      id,
+      settings.maxConcurrent,
+      DateTime.now(),
+    );
+    await _apply(plan);
+  }
+
+  Future<void> cancel(String id) async {
+    final task = _find(id);
+    final job = _jobs[id];
+    if (job != null) job.reason = _StopReason.cancel;
+    final plan = _scheduler.cancel(
+      tasks,
+      id,
+      settings.maxConcurrent,
+      DateTime.now(),
+    );
+    tasks = plan.tasks;
+    await _tasks.delete(id);
+    notifyListeners();
+    await job?.done;
+    if (task != null) {
+      await _storage.deletePartial(task.directory, task.fileName);
+    }
+    for (final startId in plan.toStart) {
+      unawaited(_start(startId));
+    }
+  }
+
+  Future<void> deleteCompleted(String id, {required bool deleteFile}) async {
+    final task = _find(id);
+    if (task == null) return;
+    tasks = tasks.where((item) => item.id != id).toList();
+    await _tasks.delete(id);
+    if (deleteFile) {
+      await _storage.deleteFile(task.directory, task.fileName);
+    }
+    notifyListeners();
+  }
+
+  Future<void> openTask(DownloadTask task) {
+    return _storage.openFile(task.directory, task.fileName);
+  }
+
+  Future<void> showTask(DownloadTask task) {
+    return _storage.showInFolder(task.directory, task.fileName);
+  }
+
+  Future<void> changeSaveLocation() async {
+    final picked = await _storage.pickLocation();
+    if (picked == null) return;
+    settings = settings.copyWith(
+      saveLocator: picked.locator,
+      saveLabel: picked.label,
+    );
+    location = picked;
+    await _settingsRepository.save(settings);
+    notifyListeners();
+  }
+
+  Future<void> setMaxConcurrent(int value) async {
+    settings = settings.copyWith(maxConcurrent: clampConcurrent(value));
+    await _settingsRepository.save(settings);
+    final plan = _scheduler.fill(tasks, settings.maxConcurrent, DateTime.now());
+    await _apply(plan);
+  }
+
+  Future<void> abortForExit() async {
+    final jobs = _jobs.values.toList();
+    for (final job in jobs) {
+      job.reason = _StopReason.quit;
+    }
+    await Future.wait(jobs.map((job) => job.done));
+  }
+
+  Future<void> _apply(QueuePlan plan) async {
+    final previous = {for (final task in tasks) task.id: task};
+    tasks = plan.tasks;
+    final changed = [
+      for (final task in plan.tasks)
+        if (_changed(previous[task.id], task)) task,
+    ];
+    if (changed.isNotEmpty) await _tasks.upsertAll(changed);
+    notifyListeners();
+    for (final id in plan.toStart) {
+      unawaited(_start(id));
+    }
+  }
+
+  Future<void> _start(String id) async {
+    if (_jobs.containsKey(id)) return;
+    final task = _find(id);
+    if (task == null || task.status != DownloadStatus.downloading) return;
+    final job = _Job();
+    final completer = Completer<void>();
+    job.done = completer.future;
+    _jobs[id] = job;
+    await _syncForeground();
+    try {
+      await _run(id, job);
+    } finally {
+      _jobs.remove(id);
+      _speed.clear(id);
+      if (!completer.isCompleted) completer.complete();
+      await _syncForeground();
+    }
+  }
+
+  Future<void> _run(String id, _Job job) async {
+    final task = _find(id);
+    if (task == null) return;
+    final blocked = await _storage.prepareForDownload(task.directory);
+    if (blocked != null) {
+      await _fail(id, blocked);
+      return;
+    }
+    final current = _find(id);
+    if (current == null || job.reason != _StopReason.none) return;
+    try {
+      final result = await _engine.download(
+        url: Uri.parse(current.url),
+        etag: current.etag,
+        lastModified: current.lastModified,
+        partialLength: () {
+          final latest = _find(id) ?? current;
+          return _storage.partialLength(latest.directory, latest.fileName);
+        },
+        openDestination: (headers, {required bool append}) {
+          return _openDestination(id, headers, append: append);
+        },
+        shouldStop: () => job.reason != _StopReason.none,
+        onProgress: (progress) => _onProgress(id, progress),
+      );
+      if (result.completed) {
+        await _complete(id, result);
+        return;
+      }
+      if (job.reason == _StopReason.pause) {
+        await _saveStopped(id, result, DownloadStatus.paused);
+        return;
+      }
+      if (job.reason == _StopReason.quit) {
+        await _saveStopped(id, result, DownloadStatus.downloading);
+        return;
+      }
+      if (job.reason == _StopReason.cancel) return;
+      if (result.errorMessage != null) {
+        await _fail(id, result.errorMessage!, result: result);
+      }
+    } on Object {
+      if (job.reason == _StopReason.none && _find(id) != null) {
+        await _fail(id, DownloadErrors.network);
+      }
+    }
+  }
+
+  Future<DownloadDestination> _openDestination(
+    String id,
+    DownloadHeaders headers, {
+    required bool append,
+  }) async {
+    final task = _find(id);
+    if (task == null) {
+      throw StateError('task disappeared');
+    }
+    var name = task.fileName;
+    if (!append && task.bytesReceived == 0) {
+      final resolved = resolveFileName(
+        contentDisposition: headers.contentDisposition,
+        url: task.url,
+        id: task.id,
+      );
+      name = await _uniqueName(task.directory, resolved, ignoreId: id);
+    }
+    final updated = task.copyWith(
+      fileName: name,
+      etag: headers.etag ?? task.etag,
+      lastModified: headers.lastModified ?? task.lastModified,
+      resumable: headers.resumable,
+      totalBytes: headers.totalBytes ?? task.totalBytes,
+      updatedAt: DateTime.now(),
+    );
+    _replace(updated);
+    await _tasks.upsert(updated);
+    notifyListeners();
+    return _storage.destination(updated.directory, updated.fileName);
+  }
+
+  void _onProgress(String id, TransferProgress progress) {
+    final task = _find(id);
+    if (task == null || task.status != DownloadStatus.downloading) return;
+    final updated = task.copyWith(
+      bytesReceived: progress.bytesReceived,
+      totalBytes: progress.totalBytes ?? task.totalBytes,
+      etag: progress.etag ?? task.etag,
+      lastModified: progress.lastModified ?? task.lastModified,
+      resumable: progress.resumable,
+      updatedAt: DateTime.now(),
+    );
+    _replace(updated);
+    _speed.record(id, progress.bytesReceived, DateTime.now());
+    _dirty.add(id);
+    _saveTimer ??= Timer(const Duration(milliseconds: 500), _flushDirty);
+    notifyListeners();
+  }
+
+  Future<void> _flushDirty() async {
+    _saveTimer = null;
+    final ids = _dirty.toList();
+    _dirty.clear();
+    final pending = [
+      for (final id in ids)
+        if (_find(id) != null) _find(id)!,
+    ];
+    if (pending.isEmpty) return;
+    await _tasks.upsertAll(pending);
+  }
+
+  Future<void> _complete(String id, EngineResult result) async {
+    final task = _find(id);
+    if (task == null) return;
+    _replace(
+      task.copyWith(
+        bytesReceived: result.bytesReceived,
+        totalBytes: result.totalBytes ?? result.bytesReceived,
+        etag: result.etag ?? task.etag,
+        lastModified: result.lastModified ?? task.lastModified,
+        resumable: result.resumable,
+        updatedAt: DateTime.now(),
+      ),
+    );
+    final plan = _scheduler.complete(
+      tasks,
+      id,
+      settings.maxConcurrent,
+      DateTime.now(),
+    );
+    await _apply(plan);
+  }
+
+  Future<void> _fail(String id, String message, {EngineResult? result}) async {
+    final task = _find(id);
+    if (task == null) return;
+    _replace(
+      task.copyWith(
+        bytesReceived: result?.bytesReceived ?? task.bytesReceived,
+        totalBytes: result?.totalBytes ?? task.totalBytes,
+        etag: result?.etag ?? task.etag,
+        lastModified: result?.lastModified ?? task.lastModified,
+        resumable: result?.resumable ?? task.resumable,
+        updatedAt: DateTime.now(),
+      ),
+    );
+    final plan = _scheduler.fail(
+      tasks,
+      id,
+      message,
+      settings.maxConcurrent,
+      DateTime.now(),
+    );
+    await _apply(plan);
+  }
+
+  Future<void> _saveStopped(
+    String id,
+    EngineResult result,
+    DownloadStatus status,
+  ) async {
+    final task = _find(id);
+    if (task == null) return;
+    final updated = task.copyWith(
+      status: status,
+      bytesReceived: result.bytesReceived,
+      totalBytes: result.totalBytes ?? task.totalBytes,
+      etag: result.etag ?? task.etag,
+      lastModified: result.lastModified ?? task.lastModified,
+      resumable: result.resumable,
+      updatedAt: DateTime.now(),
+    );
+    _replace(updated);
+    await _tasks.upsert(updated);
+    notifyListeners();
+  }
+
+  Future<String> _uniqueName(
+    String directory,
+    String desired, {
+    required String ignoreId,
+  }) async {
+    Future<bool> taken(String name) async {
+      final self = _find(ignoreId);
+      final ownsName =
+          self != null && self.directory == directory && self.fileName == name;
+      final usedByTask = tasks.any(
+        (task) =>
+            task.id != ignoreId &&
+            task.directory == directory &&
+            task.fileName == name &&
+            task.status != DownloadStatus.canceled,
+      );
+      if (usedByTask) return true;
+      if (await _storage.exists(directory, name)) return true;
+      if (!ownsName && await _storage.exists(directory, '$name.part')) {
+        return true;
+      }
+      return false;
+    }
+
+    if (!await taken(desired)) return desired;
+    for (var number = 2; number < 10000; number++) {
+      final candidate = duplicateSuffix(desired, number);
+      if (!await taken(candidate)) return candidate;
+    }
+    throw StateError('no free file name');
+  }
+
+  Future<SaveLocation> _resolveLocation() async {
+    final saved = settings.saveLocator;
+    if (saved != null && saved.isNotEmpty) {
+      location = SaveLocation(
+        locator: saved,
+        label: settings.saveLabel ?? saved,
+      );
+      return location!;
+    }
+    location = await _storage.defaultLocation();
+    return location!;
+  }
+
+  Future<void> _syncForeground() async {
+    try {
+      await _storage.setDownloadsActive(hasActiveDownload || _jobs.isNotEmpty);
+    } on Object {
+      // the download itself still runs if the notification cannot start
+    }
+  }
+
+  DownloadTask? _find(String id) {
+    for (final task in tasks) {
+      if (task.id == id) return task;
+    }
+    return null;
+  }
+
+  void _replace(DownloadTask task) {
+    tasks = [
+      for (final current in tasks)
+        if (current.id == task.id) task else current,
+    ];
+  }
+
+  bool _changed(DownloadTask? previous, DownloadTask next) {
+    if (previous == null) return true;
+    return previous.status != next.status ||
+        previous.bytesReceived != next.bytesReceived ||
+        previous.fileName != next.fileName ||
+        previous.errorMessage != next.errorMessage ||
+        previous.etag != next.etag ||
+        previous.lastModified != next.lastModified ||
+        previous.totalBytes != next.totalBytes ||
+        previous.resumable != next.resumable ||
+        previous.directory != next.directory;
+  }
+
+  @override
+  void dispose() {
+    _saveTimer?.cancel();
+    super.dispose();
+  }
+}

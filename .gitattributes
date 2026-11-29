@@ -1,0 +1,7 @@
+android/gradlew text eol=lf
+*.jar binary
+*.jks binary
+*.keystore binary
+*.png binary
+*.ttf binary
+*.ico binary
