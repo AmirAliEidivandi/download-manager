@@ -170,13 +170,7 @@ jobs:
             fi
           done
           version="${GITHUB_REF_NAME#v}"
-          notes="$(cat <<EOF
-نسخه ${version}
-
-- DownloadManager-Setup-${version}.exe
-- DownloadManager-${version}-arm64-v8a.apk
-EOF
-)"
+          notes="$(printf 'نسخه %s\n\n- DownloadManager-Setup-%s.exe\n- DownloadManager-%s-arm64-v8a.apk\n' "$version" "$version" "$version")"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
           else
