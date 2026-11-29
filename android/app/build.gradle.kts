@@ -53,14 +53,11 @@ android {
     buildTypes {
         release {
             // local builds stay signed with the debug key when secrets are absent
+            // abi selection comes from flutter build --target-platform / --split-per-abi
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
-            }
-            ndk {
-                abiFilters.clear()
-                abiFilters += "arm64-v8a"
             }
         }
     }
