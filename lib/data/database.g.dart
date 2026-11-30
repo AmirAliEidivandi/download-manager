@@ -947,6 +947,31 @@ class $SettingsEntriesTable extends SettingsEntries
     requiredDuringInsert: false,
     defaultValue: const Constant('fa'),
   );
+  static const VerificationMeta _acceptBrowserMeta = const VerificationMeta(
+    'acceptBrowser',
+  );
+  @override
+  late final GeneratedColumn<bool> acceptBrowser = GeneratedColumn<bool>(
+    'accept_browser',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("accept_browser" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _browserTokenMeta = const VerificationMeta(
+    'browserToken',
+  );
+  @override
+  late final GeneratedColumn<String> browserToken = GeneratedColumn<String>(
+    'browser_token',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -956,6 +981,8 @@ class $SettingsEntriesTable extends SettingsEntries
     saveLabel,
     speedLimitKbps,
     language,
+    acceptBrowser,
+    browserToken,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1020,6 +1047,24 @@ class $SettingsEntriesTable extends SettingsEntries
         language.isAcceptableOrUnknown(data['language']!, _languageMeta),
       );
     }
+    if (data.containsKey('accept_browser')) {
+      context.handle(
+        _acceptBrowserMeta,
+        acceptBrowser.isAcceptableOrUnknown(
+          data['accept_browser']!,
+          _acceptBrowserMeta,
+        ),
+      );
+    }
+    if (data.containsKey('browser_token')) {
+      context.handle(
+        _browserTokenMeta,
+        browserToken.isAcceptableOrUnknown(
+          data['browser_token']!,
+          _browserTokenMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1057,6 +1102,14 @@ class $SettingsEntriesTable extends SettingsEntries
         DriftSqlType.string,
         data['${effectivePrefix}language'],
       )!,
+      acceptBrowser: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}accept_browser'],
+      ),
+      browserToken: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}browser_token'],
+      ),
     );
   }
 
@@ -1074,6 +1127,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final String? saveLabel;
   final int speedLimitKbps;
   final String language;
+  final bool? acceptBrowser;
+  final String? browserToken;
   const SettingsRow({
     required this.id,
     required this.maxConcurrent,
@@ -1082,6 +1137,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     this.saveLabel,
     required this.speedLimitKbps,
     required this.language,
+    this.acceptBrowser,
+    this.browserToken,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1097,6 +1154,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     }
     map['speed_limit_kbps'] = Variable<int>(speedLimitKbps);
     map['language'] = Variable<String>(language);
+    if (!nullToAbsent || acceptBrowser != null) {
+      map['accept_browser'] = Variable<bool>(acceptBrowser);
+    }
+    if (!nullToAbsent || browserToken != null) {
+      map['browser_token'] = Variable<String>(browserToken);
+    }
     return map;
   }
 
@@ -1113,6 +1176,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           : Value(saveLabel),
       speedLimitKbps: Value(speedLimitKbps),
       language: Value(language),
+      acceptBrowser: acceptBrowser == null && nullToAbsent
+          ? const Value.absent()
+          : Value(acceptBrowser),
+      browserToken: browserToken == null && nullToAbsent
+          ? const Value.absent()
+          : Value(browserToken),
     );
   }
 
@@ -1129,6 +1198,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       saveLabel: serializer.fromJson<String?>(json['saveLabel']),
       speedLimitKbps: serializer.fromJson<int>(json['speedLimitKbps']),
       language: serializer.fromJson<String>(json['language']),
+      acceptBrowser: serializer.fromJson<bool?>(json['acceptBrowser']),
+      browserToken: serializer.fromJson<String?>(json['browserToken']),
     );
   }
   @override
@@ -1142,6 +1213,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'saveLabel': serializer.toJson<String?>(saveLabel),
       'speedLimitKbps': serializer.toJson<int>(speedLimitKbps),
       'language': serializer.toJson<String>(language),
+      'acceptBrowser': serializer.toJson<bool?>(acceptBrowser),
+      'browserToken': serializer.toJson<String?>(browserToken),
     };
   }
 
@@ -1153,6 +1226,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     Value<String?> saveLabel = const Value.absent(),
     int? speedLimitKbps,
     String? language,
+    Value<bool?> acceptBrowser = const Value.absent(),
+    Value<String?> browserToken = const Value.absent(),
   }) => SettingsRow(
     id: id ?? this.id,
     maxConcurrent: maxConcurrent ?? this.maxConcurrent,
@@ -1161,6 +1236,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     saveLabel: saveLabel.present ? saveLabel.value : this.saveLabel,
     speedLimitKbps: speedLimitKbps ?? this.speedLimitKbps,
     language: language ?? this.language,
+    acceptBrowser: acceptBrowser.present
+        ? acceptBrowser.value
+        : this.acceptBrowser,
+    browserToken: browserToken.present ? browserToken.value : this.browserToken,
   );
   SettingsRow copyWithCompanion(SettingsEntriesCompanion data) {
     return SettingsRow(
@@ -1179,6 +1258,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ? data.speedLimitKbps.value
           : this.speedLimitKbps,
       language: data.language.present ? data.language.value : this.language,
+      acceptBrowser: data.acceptBrowser.present
+          ? data.acceptBrowser.value
+          : this.acceptBrowser,
+      browserToken: data.browserToken.present
+          ? data.browserToken.value
+          : this.browserToken,
     );
   }
 
@@ -1191,7 +1276,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('saveLocator: $saveLocator, ')
           ..write('saveLabel: $saveLabel, ')
           ..write('speedLimitKbps: $speedLimitKbps, ')
-          ..write('language: $language')
+          ..write('language: $language, ')
+          ..write('acceptBrowser: $acceptBrowser, ')
+          ..write('browserToken: $browserToken')
           ..write(')'))
         .toString();
   }
@@ -1205,6 +1292,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     saveLabel,
     speedLimitKbps,
     language,
+    acceptBrowser,
+    browserToken,
   );
   @override
   bool operator ==(Object other) =>
@@ -1216,7 +1305,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.saveLocator == this.saveLocator &&
           other.saveLabel == this.saveLabel &&
           other.speedLimitKbps == this.speedLimitKbps &&
-          other.language == this.language);
+          other.language == this.language &&
+          other.acceptBrowser == this.acceptBrowser &&
+          other.browserToken == this.browserToken);
 }
 
 class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
@@ -1227,6 +1318,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
   final Value<String?> saveLabel;
   final Value<int> speedLimitKbps;
   final Value<String> language;
+  final Value<bool?> acceptBrowser;
+  final Value<String?> browserToken;
   const SettingsEntriesCompanion({
     this.id = const Value.absent(),
     this.maxConcurrent = const Value.absent(),
@@ -1235,6 +1328,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     this.saveLabel = const Value.absent(),
     this.speedLimitKbps = const Value.absent(),
     this.language = const Value.absent(),
+    this.acceptBrowser = const Value.absent(),
+    this.browserToken = const Value.absent(),
   });
   SettingsEntriesCompanion.insert({
     this.id = const Value.absent(),
@@ -1244,6 +1339,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     this.saveLabel = const Value.absent(),
     this.speedLimitKbps = const Value.absent(),
     this.language = const Value.absent(),
+    this.acceptBrowser = const Value.absent(),
+    this.browserToken = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -1253,6 +1350,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     Expression<String>? saveLabel,
     Expression<int>? speedLimitKbps,
     Expression<String>? language,
+    Expression<bool>? acceptBrowser,
+    Expression<String>? browserToken,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1263,6 +1362,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
       if (saveLabel != null) 'save_label': saveLabel,
       if (speedLimitKbps != null) 'speed_limit_kbps': speedLimitKbps,
       if (language != null) 'language': language,
+      if (acceptBrowser != null) 'accept_browser': acceptBrowser,
+      if (browserToken != null) 'browser_token': browserToken,
     });
   }
 
@@ -1274,6 +1375,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     Value<String?>? saveLabel,
     Value<int>? speedLimitKbps,
     Value<String>? language,
+    Value<bool?>? acceptBrowser,
+    Value<String?>? browserToken,
   }) {
     return SettingsEntriesCompanion(
       id: id ?? this.id,
@@ -1283,6 +1386,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
       saveLabel: saveLabel ?? this.saveLabel,
       speedLimitKbps: speedLimitKbps ?? this.speedLimitKbps,
       language: language ?? this.language,
+      acceptBrowser: acceptBrowser ?? this.acceptBrowser,
+      browserToken: browserToken ?? this.browserToken,
     );
   }
 
@@ -1310,6 +1415,12 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     if (language.present) {
       map['language'] = Variable<String>(language.value);
     }
+    if (acceptBrowser.present) {
+      map['accept_browser'] = Variable<bool>(acceptBrowser.value);
+    }
+    if (browserToken.present) {
+      map['browser_token'] = Variable<String>(browserToken.value);
+    }
     return map;
   }
 
@@ -1322,7 +1433,9 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
           ..write('saveLocator: $saveLocator, ')
           ..write('saveLabel: $saveLabel, ')
           ..write('speedLimitKbps: $speedLimitKbps, ')
-          ..write('language: $language')
+          ..write('language: $language, ')
+          ..write('acceptBrowser: $acceptBrowser, ')
+          ..write('browserToken: $browserToken')
           ..write(')'))
         .toString();
   }
@@ -2401,6 +2514,8 @@ typedef $$SettingsEntriesTableCreateCompanionBuilder =
       Value<String?> saveLabel,
       Value<int> speedLimitKbps,
       Value<String> language,
+      Value<bool?> acceptBrowser,
+      Value<String?> browserToken,
     });
 typedef $$SettingsEntriesTableUpdateCompanionBuilder =
     SettingsEntriesCompanion Function({
@@ -2411,6 +2526,8 @@ typedef $$SettingsEntriesTableUpdateCompanionBuilder =
       Value<String?> saveLabel,
       Value<int> speedLimitKbps,
       Value<String> language,
+      Value<bool?> acceptBrowser,
+      Value<String?> browserToken,
     });
 
 class $$SettingsEntriesTableFilterComposer
@@ -2454,6 +2571,16 @@ class $$SettingsEntriesTableFilterComposer
 
   ColumnFilters<String> get language => $composableBuilder(
     column: $table.language,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get acceptBrowser => $composableBuilder(
+    column: $table.acceptBrowser,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get browserToken => $composableBuilder(
+    column: $table.browserToken,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2501,6 +2628,16 @@ class $$SettingsEntriesTableOrderingComposer
     column: $table.language,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get acceptBrowser => $composableBuilder(
+    column: $table.acceptBrowser,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get browserToken => $composableBuilder(
+    column: $table.browserToken,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsEntriesTableAnnotationComposer
@@ -2540,6 +2677,16 @@ class $$SettingsEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get language =>
       $composableBuilder(column: $table.language, builder: (column) => column);
+
+  GeneratedColumn<bool> get acceptBrowser => $composableBuilder(
+    column: $table.acceptBrowser,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get browserToken => $composableBuilder(
+    column: $table.browserToken,
+    builder: (column) => column,
+  );
 }
 
 class $$SettingsEntriesTableTableManager
@@ -2582,6 +2729,8 @@ class $$SettingsEntriesTableTableManager
                 Value<String?> saveLabel = const Value.absent(),
                 Value<int> speedLimitKbps = const Value.absent(),
                 Value<String> language = const Value.absent(),
+                Value<bool?> acceptBrowser = const Value.absent(),
+                Value<String?> browserToken = const Value.absent(),
               }) => SettingsEntriesCompanion(
                 id: id,
                 maxConcurrent: maxConcurrent,
@@ -2590,6 +2739,8 @@ class $$SettingsEntriesTableTableManager
                 saveLabel: saveLabel,
                 speedLimitKbps: speedLimitKbps,
                 language: language,
+                acceptBrowser: acceptBrowser,
+                browserToken: browserToken,
               ),
           createCompanionCallback:
               ({
@@ -2600,6 +2751,8 @@ class $$SettingsEntriesTableTableManager
                 Value<String?> saveLabel = const Value.absent(),
                 Value<int> speedLimitKbps = const Value.absent(),
                 Value<String> language = const Value.absent(),
+                Value<bool?> acceptBrowser = const Value.absent(),
+                Value<String?> browserToken = const Value.absent(),
               }) => SettingsEntriesCompanion.insert(
                 id: id,
                 maxConcurrent: maxConcurrent,
@@ -2608,6 +2761,8 @@ class $$SettingsEntriesTableTableManager
                 saveLabel: saveLabel,
                 speedLimitKbps: speedLimitKbps,
                 language: language,
+                acceptBrowser: acceptBrowser,
+                browserToken: browserToken,
               ),
           withReferenceMapper: (p0) => p0
               .map(

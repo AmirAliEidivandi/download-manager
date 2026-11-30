@@ -72,10 +72,33 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
           Get-ChildItem "build\installer" | Format-Table Name, Length
 
+      - name: Install WiX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          dotnet tool update --global wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) {
+            dotnet tool install --global wix --version 5.0.2
+            if ($LASTEXITCODE -ne 0) { throw "wix install failed: $LASTEXITCODE" }
+          }
+
+      - name: Build per-user MSI
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = $env:GITHUB_REF_NAME.TrimStart("v")
+          $env:Path += ";$env:USERPROFILE\.dotnet\tools"
+          $publish = (Resolve-Path "build\windows\x64\runner\Release").Path
+          wix build "installer\Package.wxs" -arch x64 -d "ProductVersion=$version" -d "PublishDir=$publish" -o "build\installer\DownloadManager-$version.msi"
+          if ($LASTEXITCODE -ne 0) { throw "wix build failed: $LASTEXITCODE" }
+          Get-ChildItem "build\installer" | Format-Table Name, Length
+
       - uses: actions/upload-artifact@v7
         with:
           name: windows-installer
-          path: build/installer/DownloadManager-Setup-*.exe
+          path: |
+            build/installer/DownloadManager-Setup-*.exe
+            build/installer/DownloadManager-*.msi
           if-no-files-found: error
           compression-level: 0
 
@@ -155,13 +178,16 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=(artifacts/*)
-          echo "assets: ${#files[@]}"
-          if [ "${#files[@]}" -ne 2 ]; then
+          setup=(artifacts/DownloadManager-Setup-*.exe)
+          msi=(artifacts/DownloadManager-*.msi)
+          apk=(artifacts/DownloadManager-*-arm64-v8a.apk)
+          if [ "${#setup[@]}" -ne 1 ] || [ "${#msi[@]}" -ne 1 ] || [ "${#apk[@]}" -ne 1 ]; then
             ls -la artifacts
-            echo "expected the installer and the arm64 apk"
+            echo "expected one setup exe, one msi, and one arm64 apk"
             exit 1
           fi
+          files=("${setup[0]}" "${msi[0]}" "${apk[0]}")
+          echo "assets: ${#files[@]}"
           for f in "${files[@]}"; do
             size="$(stat -c%s "$f")"
             echo "$f $size"
@@ -171,7 +197,7 @@ jobs:
             fi
           done
           version="${GITHUB_REF_NAME#v}"
-          notes="$(printf 'نسخه %s\n\n- DownloadManager-Setup-%s.exe\n- DownloadManager-%s-arm64-v8a.apk\n' "$version" "$version" "$version")"
+          notes="$(printf 'نسخه %s\n\n- DownloadManager-Setup-%s.exe\n- DownloadManager-%s.msi\n- DownloadManager-%s-arm64-v8a.apk\n' "$version" "$version" "$version" "$version")"
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
           else

@@ -4,6 +4,7 @@ import 'package:download_manager/data/database.dart';
 import 'package:download_manager/data/repositories.dart';
 import 'package:download_manager/domain/app_settings.dart';
 import 'package:download_manager/domain/category.dart';
+import 'package:download_manager/domain/browser_token.dart';
 import 'package:download_manager/domain/download_segment.dart';
 import 'package:download_manager/domain/download_status.dart';
 import 'package:download_manager/domain/download_task.dart';
@@ -68,6 +69,22 @@ void main() {
       expect(config.saveLocator, 'path:D:/Files');
       expect(config.speedLimitKbps, 256);
       expect(config.language, AppLanguage.en);
+      expect(config.acceptBrowser, isFalse);
+      expect(config.browserToken, isEmpty);
+      await database.close();
+    },
+  );
+
+  test(
+    'a new database uses the platform default for browser receive',
+    () async {
+      final database = AppDatabase.memory();
+      final settings = await SettingsRepository(database).load();
+      expect(settings.acceptBrowser, Platform.isWindows);
+      expect(settings.browserToken, isEmpty);
+      expect(resolveAcceptBrowser(null, windows: true), isTrue);
+      expect(resolveAcceptBrowser(false, windows: true), isFalse);
+      expect(generateBrowserToken(), hasLength(64));
       await database.close();
     },
   );

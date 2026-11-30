@@ -42,6 +42,8 @@ class SettingsEntries extends Table {
   TextColumn get saveLabel => text().nullable()();
   IntColumn get speedLimitKbps => integer().withDefault(const Constant(0))();
   TextColumn get language => text().withDefault(const Constant('fa'))();
+  BoolColumn get acceptBrowser => boolean().nullable()();
+  TextColumn get browserToken => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -76,7 +78,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -102,6 +104,13 @@ class AppDatabase extends _$AppDatabase {
         await migrator.addColumn(settingsEntries, settingsEntries.language);
         await migrator.createTable(categories);
         await _seedDefaultCategory();
+      }
+      if (from < 4) {
+        await migrator.addColumn(
+          settingsEntries,
+          settingsEntries.acceptBrowser,
+        );
+        await migrator.addColumn(settingsEntries, settingsEntries.browserToken);
       }
     },
   );

@@ -23,6 +23,8 @@ class AppSettings {
     required this.saveLabel,
     this.speedLimitKbps = 0,
     this.language = AppLanguage.fa,
+    this.acceptBrowser = false,
+    this.browserToken = '',
   });
 
   static const defaultMaxConcurrent = 3;
@@ -32,6 +34,8 @@ class AppSettings {
   final int connectionsPerFile;
   final String? saveLocator;
   final String? saveLabel;
+  final bool acceptBrowser;
+  final String browserToken;
 
   // 0 means the whole app is unlimited
   final int speedLimitKbps;
@@ -44,6 +48,8 @@ class AppSettings {
     Object? saveLabel = _unset,
     int? speedLimitKbps,
     AppLanguage? language,
+    bool? acceptBrowser,
+    String? browserToken,
   }) {
     return AppSettings(
       maxConcurrent: maxConcurrent ?? this.maxConcurrent,
@@ -54,6 +60,8 @@ class AppSettings {
       saveLabel: saveLabel == _unset ? this.saveLabel : saveLabel as String?,
       speedLimitKbps: speedLimitKbps ?? this.speedLimitKbps,
       language: language ?? this.language,
+      acceptBrowser: acceptBrowser ?? this.acceptBrowser,
+      browserToken: browserToken ?? this.browserToken,
     );
   }
 
@@ -111,3 +119,8 @@ const _westernDigit = {
   '٨': '8',
   '٩': '9',
 };
+
+// null in the database means the platform default, which is on for windows
+bool resolveAcceptBrowser(bool? stored, {required bool windows}) {
+  return stored ?? windows;
+}

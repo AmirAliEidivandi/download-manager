@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:download_manager/app.dart';
 import 'package:download_manager/data/database.dart';
 import 'package:download_manager/data/repositories.dart';
+import 'package:download_manager/domain/add_candidates.dart';
 import 'package:download_manager/domain/app_settings.dart';
 import 'package:download_manager/domain/bandwidth_limiter.dart';
 import 'package:download_manager/domain/byte_format.dart';
@@ -12,8 +13,12 @@ import 'package:download_manager/domain/download_task.dart';
 import 'package:download_manager/download_controller.dart';
 import 'package:download_manager/engine/download_destination.dart';
 import 'package:download_manager/engine/http_download_engine.dart';
+import 'package:download_manager/platform/clipboard_history.dart';
 import 'package:download_manager/platform/storage_gateway.dart';
+import 'package:download_manager/ui/pages/settings_page.dart';
 import 'package:download_manager/ui/strings.dart';
+import 'package:download_manager/ui/widgets/add_sheet.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -212,6 +217,147 @@ void main() {
     await tester.pump();
     await database.close();
   });
+
+  testWidgets('clipboard history action stays off this sheet when hidden', (
+    tester,
+  ) async {
+    final harness = await _harness();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AddSheet(
+            model: const AddSheetModel(candidates: [], nothingFound: true),
+            controller: harness.controller,
+            showClipboardHistory: false,
+          ),
+        ),
+      ),
+    );
+    expect(find.text(Fa.clipboardHistory), findsNothing);
+    await harness.close();
+  });
+
+  testWidgets('disabled clipboard history explains itself', (tester) async {
+    final harness = await _harness();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AddSheet(
+            model: const AddSheetModel(candidates: [], nothingFound: true),
+            controller: harness.controller,
+            showClipboardHistory: true,
+            readHistory: () async => const ClipboardHistorySnapshot.disabled(),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text(Fa.clipboardHistory));
+    await tester.pumpAndSettle();
+    expect(find.text(Fa.clipboardHistoryOff), findsOneWidget);
+    expect(find.text(Fa.noLink), findsOneWidget);
+    await harness.close();
+  });
+
+  testWidgets('clipboard history fills the same checklist', (tester) async {
+    final harness = await _harness();
+    addTearDown(harness.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AddSheet(
+            model: const AddSheetModel(candidates: [], nothingFound: true),
+            controller: harness.controller,
+            showClipboardHistory: true,
+            readHistory: () async => const ClipboardHistorySnapshot.ready([
+              'see https://example.com/from-history.zip.',
+            ]),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text(Fa.clipboardHistory));
+    await tester.pumpAndSettle();
+    expect(find.text('https://example.com/from-history.zip'), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsOneWidget);
+    expect(find.text(Fa.noLink), findsNothing);
+  });
+
+  testWidgets('browser settings stay hidden when the flag is off', (
+    tester,
+  ) async {
+    final harness = await _harness();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(
+          controller: harness.controller,
+          showBrowserSettings: false,
+        ),
+      ),
+    );
+    expect(find.text(Fa.browserReceive), findsNothing);
+    expect(find.text(Fa.browserToken), findsNothing);
+    await harness.close();
+  });
+
+  testWidgets('browser token can be copied and the switch is saved', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final harness = await _harness();
+    addTearDown(harness.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(
+          controller: harness.controller,
+          showBrowserSettings: true,
+        ),
+      ),
+    );
+    expect(find.text(Fa.browserReceive), findsOneWidget);
+    expect(find.text(Fa.browserAddress), findsOneWidget);
+    if (harness.controller.settings.browserToken.isNotEmpty) {
+      expect(
+        find.text(harness.controller.settings.browserToken),
+        findsOneWidget,
+      );
+    }
+    final before = harness.controller.settings.acceptBrowser;
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(harness.controller.settings.acceptBrowser, !before);
+
+    String? stored;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          final args = call.arguments;
+          if (args is Map) stored = args['text'] as String?;
+          return null;
+        }
+        if (call.method == 'Clipboard.getData') {
+          return <String, dynamic>{'text': stored};
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await tester.tap(find.text(Fa.copyToken));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final copied = await Clipboard.getData(Clipboard.kTextPlain);
+    expect(copied?.text, harness.controller.settings.browserToken);
+    expect(find.text(Fa.tokenCopied), findsOneWidget);
+  });
 }
 
 class _IdleEngine extends HttpDownloadEngine {
@@ -255,6 +401,26 @@ class _IdleEngine extends HttpDownloadEngine {
       resumable: false,
     );
   }
+}
+
+Future<_Harness> _harness() async {
+  final database = AppDatabase.memory();
+  final controller = DownloadController(
+    tasks: TaskRepository(database),
+    settingsRepository: SettingsRepository(database),
+    storage: _FakeStorage(),
+  );
+  await controller.init();
+  return _Harness(database, controller);
+}
+
+class _Harness {
+  _Harness(this.database, this.controller);
+
+  final AppDatabase database;
+  final DownloadController controller;
+
+  Future<void> close() => database.close();
 }
 
 class _FakeStorage extends StorageGateway {

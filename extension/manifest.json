@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "مدیر دانلود",
+  "version": "0.3.0",
+  "description": "ارسال نشانی صفحه یا یک پیوند به مدیر دانلود",
+  "permissions": ["contextMenus", "storage", "activeTab"],
+  "host_permissions": ["http://127.0.0.1:17841/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "افزودن صفحه به مدیر دانلود"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
+}

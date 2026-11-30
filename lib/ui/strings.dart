@@ -56,6 +56,18 @@ abstract final class Fa {
   static const allCategories = 'همه دسته‌ها';
   static const categoryExists = 'این دسته وجود دارد';
   static const reorder = 'جابه‌جایی';
+  static const clipboardHistory = 'تاریخچه کلیپ‌بورد';
+  static const clipboardHistoryOff =
+      'تاریخچه کلیپ‌بورد خاموش است. آن را در تنظیمات ویندوز روشن کنید.';
+  static const clipboardHistoryFailed = 'خواندن تاریخچه کلیپ‌بورد ممکن نشد.';
+  static const browserReceive = 'دریافت از مرورگر';
+  static const browserReceiveHint =
+      'افزونهٔ مرورگر لینک را به این برنامه می‌فرستد. همان رمز را در افزونه ذخیره کنید.';
+  static const browserAddress = '127.0.0.1:17841';
+  static const browserToken = 'رمز ارتباط';
+  static const copyToken = 'کپی رمز';
+  static const tokenCopied = 'رمز کپی شد';
+  static const browserPortBusy = 'ارتباط مرورگر باز نشد.';
 }
 
 abstract final class En {
@@ -111,6 +123,18 @@ abstract final class En {
   static const allCategories = 'All categories';
   static const categoryExists = 'That category already exists';
   static const reorder = 'Reorder';
+  static const clipboardHistory = 'Clipboard history';
+  static const clipboardHistoryOff =
+      'Clipboard history is off. Turn it on in Windows settings.';
+  static const clipboardHistoryFailed = 'Clipboard history could not be read.';
+  static const browserReceive = 'Receive from browser';
+  static const browserReceiveHint =
+      'The browser extension sends links to this app. Save the same token in the extension.';
+  static const browserAddress = '127.0.0.1:17841';
+  static const browserToken = 'Connection token';
+  static const copyToken = 'Copy token';
+  static const tokenCopied = 'Token copied';
+  static const browserPortBusy = 'The browser connection could not be opened.';
 }
 
 class AppCopy {
@@ -178,6 +202,23 @@ class AppCopy {
   String get categoryExists =>
       isPersian ? Fa.categoryExists : En.categoryExists;
   String get reorder => isPersian ? Fa.reorder : En.reorder;
+  String get clipboardHistory =>
+      isPersian ? Fa.clipboardHistory : En.clipboardHistory;
+  String get clipboardHistoryOff =>
+      isPersian ? Fa.clipboardHistoryOff : En.clipboardHistoryOff;
+  String get clipboardHistoryFailed =>
+      isPersian ? Fa.clipboardHistoryFailed : En.clipboardHistoryFailed;
+  String get browserReceive =>
+      isPersian ? Fa.browserReceive : En.browserReceive;
+  String get browserReceiveHint =>
+      isPersian ? Fa.browserReceiveHint : En.browserReceiveHint;
+  String get browserAddress =>
+      isPersian ? Fa.browserAddress : En.browserAddress;
+  String get browserToken => isPersian ? Fa.browserToken : En.browserToken;
+  String get copyToken => isPersian ? Fa.copyToken : En.copyToken;
+  String get tokenCopied => isPersian ? Fa.tokenCopied : En.tokenCopied;
+  String get browserPortBusy =>
+      isPersian ? Fa.browserPortBusy : En.browserPortBusy;
 
   String digits(String value) => isPersian ? toPersianDigits(value) : value;
 
