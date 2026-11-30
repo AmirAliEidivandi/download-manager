@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 
 import '../domain/app_settings.dart';
@@ -124,12 +126,14 @@ class SettingsRepository {
     final row = await (_database.select(
       _database.settingsEntries,
     )..where((entry) => entry.id.equals(1))).getSingleOrNull();
+    final windows = Platform.isWindows;
     if (row == null) {
-      return const AppSettings(
+      return AppSettings(
         maxConcurrent: AppSettings.defaultMaxConcurrent,
         connectionsPerFile: AppSettings.defaultConnectionsPerFile,
         saveLocator: null,
         saveLabel: null,
+        acceptBrowser: resolveAcceptBrowser(null, windows: windows),
       );
     }
     return AppSettings(
@@ -137,6 +141,8 @@ class SettingsRepository {
       connectionsPerFile: clampConnections(row.connectionsPerFile),
       saveLocator: row.saveLocator,
       saveLabel: row.saveLabel,
+      acceptBrowser: resolveAcceptBrowser(row.acceptBrowser, windows: windows),
+      browserToken: row.browserToken ?? '',
     );
   }
 
@@ -152,6 +158,10 @@ class SettingsRepository {
             ),
             saveLocator: Value(settings.saveLocator),
             saveLabel: Value(settings.saveLabel),
+            acceptBrowser: Value(settings.acceptBrowser),
+            browserToken: Value(
+              settings.browserToken.isEmpty ? null : settings.browserToken,
+            ),
           ),
         );
   }

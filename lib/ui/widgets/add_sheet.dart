@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -5,6 +7,7 @@ import '../../domain/add_candidates.dart';
 import '../../domain/byte_format.dart';
 import '../../domain/url_parser.dart';
 import '../../download_controller.dart';
+import '../../platform/clipboard_history.dart';
 import '../strings.dart';
 import '../theme.dart';
 import 'app_scaffold.dart';
@@ -23,15 +26,28 @@ Future<void> showAddSheet(
     showDragHandle: true,
     backgroundColor: AppColors.sheet,
     constraints: const BoxConstraints(maxWidth: AppScaffold.maxWidth),
-    builder: (context) => AddSheet(model: model, controller: controller),
+    builder: (context) => AddSheet(
+      model: model,
+      controller: controller,
+      showClipboardHistory: Platform.isWindows,
+      readHistory: clipboardHistoryReader,
+    ),
   );
 }
 
 class AddSheet extends StatefulWidget {
-  const AddSheet({super.key, required this.model, required this.controller});
+  const AddSheet({
+    super.key,
+    required this.model,
+    required this.controller,
+    this.showClipboardHistory = false,
+    this.readHistory,
+  });
 
   final AddSheetModel model;
   final DownloadController controller;
+  final bool showClipboardHistory;
+  final ClipboardHistoryReader? readHistory;
 
   @override
   State<AddSheet> createState() => _AddSheetState();
@@ -48,7 +64,10 @@ class _AddSheetState extends State<AddSheet> {
   ];
   final _field = TextEditingController();
   String? _error;
+  String? _historyNote;
   var _busy = false;
+  var _historyBusy = false;
+  late bool _nothingFound = widget.model.nothingFound;
 
   @override
   void dispose() {
@@ -69,6 +88,62 @@ class _AddSheetState extends State<AddSheet> {
     if (text.isEmpty) return const [];
     if (isHttpUrl(text)) return [text];
     return extractUrls(text);
+  }
+
+  void _applyModel(AddSheetModel model) {
+    _links
+      ..clear()
+      ..addAll([
+        for (final candidate in model.candidates)
+          _EditableLink(
+            url: candidate.url,
+            blocked: candidate.blocked,
+            selected: candidate.selected,
+          ),
+      ]);
+    _nothingFound = model.nothingFound;
+  }
+
+  Future<void> _loadHistory() async {
+    final read = widget.readHistory;
+    if (read == null || _historyBusy) return;
+    setState(() {
+      _historyBusy = true;
+      _historyNote = null;
+    });
+    try {
+      final snapshot = await read();
+      if (!mounted) return;
+      if (snapshot.access == ClipboardHistoryAccess.disabled) {
+        setState(() {
+          _historyBusy = false;
+          _historyNote = Fa.clipboardHistoryOff;
+        });
+        return;
+      }
+      if (snapshot.access != ClipboardHistoryAccess.ready) {
+        setState(() {
+          _historyBusy = false;
+          _historyNote = Fa.clipboardHistoryFailed;
+        });
+        return;
+      }
+      setState(() {
+        _historyBusy = false;
+        _applyModel(
+          prepareClipboardAdd(
+            snapshot.texts.join('\n'),
+            widget.controller.tasks,
+          ),
+        );
+      });
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _historyBusy = false;
+        _historyNote = Fa.clipboardHistoryFailed;
+      });
+    }
   }
 
   Future<void> _submit() async {
@@ -112,8 +187,29 @@ class _AddSheetState extends State<AddSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(Fa.add, style: Theme.of(context).textTheme.titleMedium),
+          if (widget.showClipboardHistory) ...[
+            const SizedBox(height: AppSpace.s12),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton(
+                onPressed: _historyBusy ? null : _loadHistory,
+                child: const Text(Fa.clipboardHistory),
+              ),
+            ),
+          ],
+          if (_historyNote != null) ...[
+            const SizedBox(height: AppSpace.s12),
+            Text(
+              _historyNote!,
+              style: const TextStyle(
+                fontSize: 14,
+                height: 1.5,
+                color: AppColors.meta,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpace.s12),
-          if (widget.model.nothingFound)
+          if (_nothingFound)
             const Padding(
               padding: EdgeInsets.only(bottom: AppSpace.s12),
               child: Text(
@@ -149,9 +245,7 @@ class _AddSheetState extends State<AddSheet> {
                         style: TextStyle(
                           fontSize: 14,
                           height: 1.4,
-                          color: link.blocked
-                              ? AppColors.meta
-                              : AppColors.ink,
+                          color: link.blocked ? AppColors.meta : AppColors.ink,
                         ),
                       ),
                       subtitle: link.blocked

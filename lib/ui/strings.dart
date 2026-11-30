@@ -37,6 +37,18 @@ abstract final class Fa {
   static const completed = 'تمام‌شده';
   static const failed = 'ناموفق';
   static const linkHint = 'https://';
+  static const clipboardHistory = 'تاریخچه کلیپ‌بورد';
+  static const clipboardHistoryOff =
+      'تاریخچه کلیپ‌بورد خاموش است. آن را در تنظیمات ویندوز روشن کنید.';
+  static const clipboardHistoryFailed = 'خواندن تاریخچه کلیپ‌بورد ممکن نشد.';
+  static const browserReceive = 'دریافت از مرورگر';
+  static const browserReceiveHint =
+      'افزونهٔ مرورگر لینک را به این برنامه می‌فرستد. همان رمز را در افزونه ذخیره کنید.';
+  static const browserAddress = '127.0.0.1:17841';
+  static const browserToken = 'رمز ارتباط';
+  static const copyToken = 'کپی رمز';
+  static const tokenCopied = 'رمز کپی شد';
+  static const browserPortBusy = 'ارتباط مرورگر باز نشد.';
 }
 
 String statusLabel(DownloadStatus status) {

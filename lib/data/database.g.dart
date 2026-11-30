@@ -827,6 +827,31 @@ class $SettingsEntriesTable extends SettingsEntries
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _acceptBrowserMeta = const VerificationMeta(
+    'acceptBrowser',
+  );
+  @override
+  late final GeneratedColumn<bool> acceptBrowser = GeneratedColumn<bool>(
+    'accept_browser',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("accept_browser" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _browserTokenMeta = const VerificationMeta(
+    'browserToken',
+  );
+  @override
+  late final GeneratedColumn<String> browserToken = GeneratedColumn<String>(
+    'browser_token',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -834,6 +859,8 @@ class $SettingsEntriesTable extends SettingsEntries
     connectionsPerFile,
     saveLocator,
     saveLabel,
+    acceptBrowser,
+    browserToken,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -883,6 +910,24 @@ class $SettingsEntriesTable extends SettingsEntries
         saveLabel.isAcceptableOrUnknown(data['save_label']!, _saveLabelMeta),
       );
     }
+    if (data.containsKey('accept_browser')) {
+      context.handle(
+        _acceptBrowserMeta,
+        acceptBrowser.isAcceptableOrUnknown(
+          data['accept_browser']!,
+          _acceptBrowserMeta,
+        ),
+      );
+    }
+    if (data.containsKey('browser_token')) {
+      context.handle(
+        _browserTokenMeta,
+        browserToken.isAcceptableOrUnknown(
+          data['browser_token']!,
+          _browserTokenMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -912,6 +957,14 @@ class $SettingsEntriesTable extends SettingsEntries
         DriftSqlType.string,
         data['${effectivePrefix}save_label'],
       ),
+      acceptBrowser: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}accept_browser'],
+      ),
+      browserToken: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}browser_token'],
+      ),
     );
   }
 
@@ -927,12 +980,16 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final int connectionsPerFile;
   final String? saveLocator;
   final String? saveLabel;
+  final bool? acceptBrowser;
+  final String? browserToken;
   const SettingsRow({
     required this.id,
     required this.maxConcurrent,
     required this.connectionsPerFile,
     this.saveLocator,
     this.saveLabel,
+    this.acceptBrowser,
+    this.browserToken,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -945,6 +1002,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     }
     if (!nullToAbsent || saveLabel != null) {
       map['save_label'] = Variable<String>(saveLabel);
+    }
+    if (!nullToAbsent || acceptBrowser != null) {
+      map['accept_browser'] = Variable<bool>(acceptBrowser);
+    }
+    if (!nullToAbsent || browserToken != null) {
+      map['browser_token'] = Variable<String>(browserToken);
     }
     return map;
   }
@@ -960,6 +1023,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       saveLabel: saveLabel == null && nullToAbsent
           ? const Value.absent()
           : Value(saveLabel),
+      acceptBrowser: acceptBrowser == null && nullToAbsent
+          ? const Value.absent()
+          : Value(acceptBrowser),
+      browserToken: browserToken == null && nullToAbsent
+          ? const Value.absent()
+          : Value(browserToken),
     );
   }
 
@@ -974,6 +1043,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       connectionsPerFile: serializer.fromJson<int>(json['connectionsPerFile']),
       saveLocator: serializer.fromJson<String?>(json['saveLocator']),
       saveLabel: serializer.fromJson<String?>(json['saveLabel']),
+      acceptBrowser: serializer.fromJson<bool?>(json['acceptBrowser']),
+      browserToken: serializer.fromJson<String?>(json['browserToken']),
     );
   }
   @override
@@ -985,6 +1056,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'connectionsPerFile': serializer.toJson<int>(connectionsPerFile),
       'saveLocator': serializer.toJson<String?>(saveLocator),
       'saveLabel': serializer.toJson<String?>(saveLabel),
+      'acceptBrowser': serializer.toJson<bool?>(acceptBrowser),
+      'browserToken': serializer.toJson<String?>(browserToken),
     };
   }
 
@@ -994,12 +1067,18 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     int? connectionsPerFile,
     Value<String?> saveLocator = const Value.absent(),
     Value<String?> saveLabel = const Value.absent(),
+    Value<bool?> acceptBrowser = const Value.absent(),
+    Value<String?> browserToken = const Value.absent(),
   }) => SettingsRow(
     id: id ?? this.id,
     maxConcurrent: maxConcurrent ?? this.maxConcurrent,
     connectionsPerFile: connectionsPerFile ?? this.connectionsPerFile,
     saveLocator: saveLocator.present ? saveLocator.value : this.saveLocator,
     saveLabel: saveLabel.present ? saveLabel.value : this.saveLabel,
+    acceptBrowser: acceptBrowser.present
+        ? acceptBrowser.value
+        : this.acceptBrowser,
+    browserToken: browserToken.present ? browserToken.value : this.browserToken,
   );
   SettingsRow copyWithCompanion(SettingsEntriesCompanion data) {
     return SettingsRow(
@@ -1014,6 +1093,12 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ? data.saveLocator.value
           : this.saveLocator,
       saveLabel: data.saveLabel.present ? data.saveLabel.value : this.saveLabel,
+      acceptBrowser: data.acceptBrowser.present
+          ? data.acceptBrowser.value
+          : this.acceptBrowser,
+      browserToken: data.browserToken.present
+          ? data.browserToken.value
+          : this.browserToken,
     );
   }
 
@@ -1024,7 +1109,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('maxConcurrent: $maxConcurrent, ')
           ..write('connectionsPerFile: $connectionsPerFile, ')
           ..write('saveLocator: $saveLocator, ')
-          ..write('saveLabel: $saveLabel')
+          ..write('saveLabel: $saveLabel, ')
+          ..write('acceptBrowser: $acceptBrowser, ')
+          ..write('browserToken: $browserToken')
           ..write(')'))
         .toString();
   }
@@ -1036,6 +1123,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     connectionsPerFile,
     saveLocator,
     saveLabel,
+    acceptBrowser,
+    browserToken,
   );
   @override
   bool operator ==(Object other) =>
@@ -1045,7 +1134,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.maxConcurrent == this.maxConcurrent &&
           other.connectionsPerFile == this.connectionsPerFile &&
           other.saveLocator == this.saveLocator &&
-          other.saveLabel == this.saveLabel);
+          other.saveLabel == this.saveLabel &&
+          other.acceptBrowser == this.acceptBrowser &&
+          other.browserToken == this.browserToken);
 }
 
 class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
@@ -1054,12 +1145,16 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
   final Value<int> connectionsPerFile;
   final Value<String?> saveLocator;
   final Value<String?> saveLabel;
+  final Value<bool?> acceptBrowser;
+  final Value<String?> browserToken;
   const SettingsEntriesCompanion({
     this.id = const Value.absent(),
     this.maxConcurrent = const Value.absent(),
     this.connectionsPerFile = const Value.absent(),
     this.saveLocator = const Value.absent(),
     this.saveLabel = const Value.absent(),
+    this.acceptBrowser = const Value.absent(),
+    this.browserToken = const Value.absent(),
   });
   SettingsEntriesCompanion.insert({
     this.id = const Value.absent(),
@@ -1067,6 +1162,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     this.connectionsPerFile = const Value.absent(),
     this.saveLocator = const Value.absent(),
     this.saveLabel = const Value.absent(),
+    this.acceptBrowser = const Value.absent(),
+    this.browserToken = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -1074,6 +1171,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     Expression<int>? connectionsPerFile,
     Expression<String>? saveLocator,
     Expression<String>? saveLabel,
+    Expression<bool>? acceptBrowser,
+    Expression<String>? browserToken,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1082,6 +1181,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
         'connections_per_file': connectionsPerFile,
       if (saveLocator != null) 'save_locator': saveLocator,
       if (saveLabel != null) 'save_label': saveLabel,
+      if (acceptBrowser != null) 'accept_browser': acceptBrowser,
+      if (browserToken != null) 'browser_token': browserToken,
     });
   }
 
@@ -1091,6 +1192,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     Value<int>? connectionsPerFile,
     Value<String?>? saveLocator,
     Value<String?>? saveLabel,
+    Value<bool?>? acceptBrowser,
+    Value<String?>? browserToken,
   }) {
     return SettingsEntriesCompanion(
       id: id ?? this.id,
@@ -1098,6 +1201,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
       connectionsPerFile: connectionsPerFile ?? this.connectionsPerFile,
       saveLocator: saveLocator ?? this.saveLocator,
       saveLabel: saveLabel ?? this.saveLabel,
+      acceptBrowser: acceptBrowser ?? this.acceptBrowser,
+      browserToken: browserToken ?? this.browserToken,
     );
   }
 
@@ -1119,6 +1224,12 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     if (saveLabel.present) {
       map['save_label'] = Variable<String>(saveLabel.value);
     }
+    if (acceptBrowser.present) {
+      map['accept_browser'] = Variable<bool>(acceptBrowser.value);
+    }
+    if (browserToken.present) {
+      map['browser_token'] = Variable<String>(browserToken.value);
+    }
     return map;
   }
 
@@ -1129,7 +1240,9 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
           ..write('maxConcurrent: $maxConcurrent, ')
           ..write('connectionsPerFile: $connectionsPerFile, ')
           ..write('saveLocator: $saveLocator, ')
-          ..write('saveLabel: $saveLabel')
+          ..write('saveLabel: $saveLabel, ')
+          ..write('acceptBrowser: $acceptBrowser, ')
+          ..write('browserToken: $browserToken')
           ..write(')'))
         .toString();
   }
@@ -1905,6 +2018,8 @@ typedef $$SettingsEntriesTableCreateCompanionBuilder =
       Value<int> connectionsPerFile,
       Value<String?> saveLocator,
       Value<String?> saveLabel,
+      Value<bool?> acceptBrowser,
+      Value<String?> browserToken,
     });
 typedef $$SettingsEntriesTableUpdateCompanionBuilder =
     SettingsEntriesCompanion Function({
@@ -1913,6 +2028,8 @@ typedef $$SettingsEntriesTableUpdateCompanionBuilder =
       Value<int> connectionsPerFile,
       Value<String?> saveLocator,
       Value<String?> saveLabel,
+      Value<bool?> acceptBrowser,
+      Value<String?> browserToken,
     });
 
 class $$SettingsEntriesTableFilterComposer
@@ -1946,6 +2063,16 @@ class $$SettingsEntriesTableFilterComposer
 
   ColumnFilters<String> get saveLabel => $composableBuilder(
     column: $table.saveLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get acceptBrowser => $composableBuilder(
+    column: $table.acceptBrowser,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get browserToken => $composableBuilder(
+    column: $table.browserToken,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1983,6 +2110,16 @@ class $$SettingsEntriesTableOrderingComposer
     column: $table.saveLabel,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get acceptBrowser => $composableBuilder(
+    column: $table.acceptBrowser,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get browserToken => $composableBuilder(
+    column: $table.browserToken,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsEntriesTableAnnotationComposer
@@ -2014,6 +2151,16 @@ class $$SettingsEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get saveLabel =>
       $composableBuilder(column: $table.saveLabel, builder: (column) => column);
+
+  GeneratedColumn<bool> get acceptBrowser => $composableBuilder(
+    column: $table.acceptBrowser,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get browserToken => $composableBuilder(
+    column: $table.browserToken,
+    builder: (column) => column,
+  );
 }
 
 class $$SettingsEntriesTableTableManager
@@ -2054,12 +2201,16 @@ class $$SettingsEntriesTableTableManager
                 Value<int> connectionsPerFile = const Value.absent(),
                 Value<String?> saveLocator = const Value.absent(),
                 Value<String?> saveLabel = const Value.absent(),
+                Value<bool?> acceptBrowser = const Value.absent(),
+                Value<String?> browserToken = const Value.absent(),
               }) => SettingsEntriesCompanion(
                 id: id,
                 maxConcurrent: maxConcurrent,
                 connectionsPerFile: connectionsPerFile,
                 saveLocator: saveLocator,
                 saveLabel: saveLabel,
+                acceptBrowser: acceptBrowser,
+                browserToken: browserToken,
               ),
           createCompanionCallback:
               ({
@@ -2068,12 +2219,16 @@ class $$SettingsEntriesTableTableManager
                 Value<int> connectionsPerFile = const Value.absent(),
                 Value<String?> saveLocator = const Value.absent(),
                 Value<String?> saveLabel = const Value.absent(),
+                Value<bool?> acceptBrowser = const Value.absent(),
+                Value<String?> browserToken = const Value.absent(),
               }) => SettingsEntriesCompanion.insert(
                 id: id,
                 maxConcurrent: maxConcurrent,
                 connectionsPerFile: connectionsPerFile,
                 saveLocator: saveLocator,
                 saveLabel: saveLabel,
+                acceptBrowser: acceptBrowser,
+                browserToken: browserToken,
               ),
           withReferenceMapper: (p0) => p0
               .map(

@@ -1,6 +1,7 @@
 // ignore_for_file: prefer_initializing_formals
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -8,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import 'data/repositories.dart';
 import 'domain/add_candidates.dart';
 import 'domain/app_settings.dart';
+import 'domain/browser_token.dart';
 import 'domain/byte_format.dart';
 import 'domain/download_errors.dart';
 import 'domain/download_segment.dart';
@@ -19,6 +21,7 @@ import 'domain/speed_estimator.dart';
 import 'domain/url_parser.dart';
 import 'engine/download_destination.dart';
 import 'engine/http_download_engine.dart';
+import 'platform/browser_bridge.dart';
 import 'platform/storage_gateway.dart';
 
 enum _StopReason { none, pause, cancel, quit }
@@ -36,12 +39,17 @@ class DownloadController extends ChangeNotifier {
     HttpDownloadEngine? engine,
     QueueScheduler? scheduler,
     Uuid? uuid,
+    bool listenForBrowser = false,
   }) : _tasks = tasks,
        _settingsRepository = settingsRepository,
        _storage = storage,
        _engine = engine ?? HttpDownloadEngine(),
        _scheduler = scheduler ?? QueueScheduler(),
-       _uuid = uuid ?? const Uuid();
+       _uuid = uuid ?? const Uuid() {
+    if (listenForBrowser) {
+      _bridge = BrowserBridge(onUrl: addUrls);
+    }
+  }
 
   final TaskRepository _tasks;
   final SettingsRepository _settingsRepository;
@@ -49,6 +57,7 @@ class DownloadController extends ChangeNotifier {
   final HttpDownloadEngine _engine;
   final QueueScheduler _scheduler;
   final Uuid _uuid;
+  BrowserBridge? _bridge;
   final SpeedEstimator _speed = SpeedEstimator();
   final Map<String, _Job> _jobs = {};
 
@@ -64,6 +73,10 @@ class DownloadController extends ChangeNotifier {
 
   bool get hasActiveDownload =>
       tasks.any((task) => task.status == DownloadStatus.downloading);
+
+  bool get browserListening => _bridge?.listening ?? false;
+
+  bool get browserBindFailed => _bridge?.bindFailed ?? false;
 
   Future<void> syncPlatform() => _syncForeground();
 
@@ -83,6 +96,10 @@ class DownloadController extends ChangeNotifier {
   Future<void> init() async {
     tasks = await _tasks.all();
     settings = await _settingsRepository.load();
+    if (Platform.isWindows && settings.browserToken.isEmpty) {
+      settings = settings.copyWith(browserToken: generateBrowserToken());
+      await _settingsRepository.save(settings);
+    }
     location = await _resolveLocation();
     final plan = _scheduler.reconcileStartup(
       tasks,
@@ -90,6 +107,7 @@ class DownloadController extends ChangeNotifier {
       DateTime.now(),
     );
     await _apply(plan);
+    await _bridge?.sync(settings);
   }
 
   Future<int> addUrls(List<String> urls) async {
@@ -222,6 +240,13 @@ class DownloadController extends ChangeNotifier {
   Future<void> setConnectionsPerFile(int value) async {
     settings = settings.copyWith(connectionsPerFile: clampConnections(value));
     await _settingsRepository.save(settings);
+    notifyListeners();
+  }
+
+  Future<void> setAcceptBrowser(bool value) async {
+    settings = settings.copyWith(acceptBrowser: value);
+    await _settingsRepository.save(settings);
+    await _bridge?.sync(settings);
     notifyListeners();
   }
 
@@ -551,6 +576,7 @@ class DownloadController extends ChangeNotifier {
   @override
   void dispose() {
     _saveTimer?.cancel();
+    unawaited(_bridge?.stop());
     super.dispose();
   }
 }

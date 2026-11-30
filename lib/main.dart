@@ -15,6 +15,7 @@ Future<void> main() async {
     tasks: TaskRepository(database),
     settingsRepository: SettingsRepository(database),
     storage: createStorageGateway(),
+    listenForBrowser: true,
   );
   await controller.init();
   WidgetsBinding.instance.addPostFrameCallback((_) {

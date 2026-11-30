@@ -35,6 +35,8 @@ class SettingsEntries extends Table {
       integer().withDefault(const Constant(4))();
   TextColumn get saveLocator => text().nullable()();
   TextColumn get saveLabel => text().nullable()();
+  BoolColumn get acceptBrowser => boolean().nullable()();
+  TextColumn get browserToken => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -57,7 +59,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -71,6 +73,13 @@ class AppDatabase extends _$AppDatabase {
           settingsEntries.connectionsPerFile,
         );
         await migrator.createTable(downloadSegments);
+      }
+      if (from < 3) {
+        await migrator.addColumn(
+          settingsEntries,
+          settingsEntries.acceptBrowser,
+        );
+        await migrator.addColumn(settingsEntries, settingsEntries.browserToken);
       }
     },
   );

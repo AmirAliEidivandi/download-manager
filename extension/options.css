@@ -1,0 +1,58 @@
+body {
+  margin: 0;
+  padding: 1.5rem;
+  background: #f7faf8;
+  color: #1c2822;
+  font-family: "Segoe UI", Tahoma, sans-serif;
+  font-size: 16px;
+}
+
+main {
+  max-width: 36rem;
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+p {
+  margin: 0 0 1rem;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-size: 14px;
+}
+
+input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.75rem;
+  border: 0.0625rem solid #6f847a;
+  border-radius: 0.5rem;
+  background: #eef3f0;
+  color: #1c2822;
+  font-size: 14px;
+  direction: ltr;
+  text-align: left;
+}
+
+button {
+  margin-top: 1rem;
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #0d6b54;
+  color: #ffffff;
+  font-size: 14px;
+}
+
+#status {
+  min-height: 1.5rem;
+  color: #3e5148;
+}

@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/byte_format.dart';
@@ -7,9 +10,14 @@ import '../theme.dart';
 import '../widgets/app_scaffold.dart';
 
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, required this.controller});
+  const SettingsPage({
+    super.key,
+    required this.controller,
+    this.showBrowserSettings,
+  });
 
   final DownloadController controller;
+  final bool? showBrowserSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -18,6 +26,7 @@ class SettingsPage extends StatelessWidget {
       builder: (context, _) {
         final label = controller.location?.label ?? '';
         final gutter = pageGutter(context);
+        final showBrowser = showBrowserSettings ?? Platform.isWindows;
         return AppScaffold(
           title: const Text(Fa.settings),
           body: SafeArea(
@@ -102,6 +111,106 @@ class SettingsPage extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (showBrowser) ...[
+                  const SizedBox(height: AppSpace.s24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          Fa.browserReceive,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      Switch(
+                        value: controller.settings.acceptBrowser,
+                        onChanged: (value) {
+                          controller.setAcceptBrowser(value);
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.s8),
+                  const Text(
+                    Fa.browserReceiveHint,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.5,
+                      color: AppColors.meta,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.s12),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: AppColors.field,
+                      borderRadius: BorderRadius.all(Radius.circular(8)),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.all(AppSpace.s12),
+                      child: SelectableText(
+                        Fa.browserAddress,
+                        textDirection: TextDirection.ltr,
+                        textAlign: TextAlign.left,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.5,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (controller.browserBindFailed) ...[
+                    const SizedBox(height: AppSpace.s8),
+                    const Text(
+                      Fa.browserPortBusy,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.5,
+                        color: AppColors.warning,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpace.s24),
+                  Text(
+                    Fa.browserToken,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpace.s8),
+                  DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: AppColors.field,
+                      borderRadius: BorderRadius.all(Radius.circular(8)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpace.s12),
+                      child: SelectableText(
+                        controller.settings.browserToken,
+                        textDirection: TextDirection.ltr,
+                        textAlign: TextAlign.left,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          height: 1.5,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.s12),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton(
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: controller.settings.browserToken),
+                        );
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text(Fa.tokenCopied)),
+                        );
+                      },
+                      child: const Text(Fa.copyToken),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
