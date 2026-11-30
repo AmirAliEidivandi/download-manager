@@ -1,3 +1,4 @@
+import 'download_segment.dart';
 import 'download_status.dart';
 
 class DownloadTask {
@@ -15,6 +16,7 @@ class DownloadTask {
     required this.errorMessage,
     required this.createdAt,
     required this.updatedAt,
+    this.segments = const [],
   });
 
   final String id;
@@ -30,6 +32,7 @@ class DownloadTask {
   final String? errorMessage;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final List<DownloadSegment> segments;
 
   static const _unset = Object();
 
@@ -47,6 +50,7 @@ class DownloadTask {
     Object? errorMessage = _unset,
     DateTime? createdAt,
     DateTime? updatedAt,
+    List<DownloadSegment>? segments,
   }) {
     return DownloadTask(
       id: id ?? this.id,
@@ -66,6 +70,7 @@ class DownloadTask {
           : errorMessage as String?,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      segments: segments ?? this.segments,
     );
   }
 }

@@ -31,6 +31,8 @@ class DownloadTasks extends Table {
 class SettingsEntries extends Table {
   IntColumn get id => integer()();
   IntColumn get maxConcurrent => integer().withDefault(const Constant(3))();
+  IntColumn get connectionsPerFile =>
+      integer().withDefault(const Constant(4))();
   TextColumn get saveLocator => text().nullable()();
   TextColumn get saveLabel => text().nullable()();
 
@@ -38,12 +40,40 @@ class SettingsEntries extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [DownloadTasks, SettingsEntries])
+@DataClassName('SegmentRow')
+class DownloadSegments extends Table {
+  TextColumn get taskId => text()();
+  IntColumn get segmentIndex => integer()();
+  IntColumn get rangeStart => integer()();
+  IntColumn get rangeEnd => integer()();
+  IntColumn get bytesWritten => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {taskId, segmentIndex};
+}
+
+@DriftDatabase(tables: [DownloadTasks, SettingsEntries, DownloadSegments])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (migrator) async {
+      await migrator.createAll();
+    },
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.addColumn(
+          settingsEntries,
+          settingsEntries.connectionsPerFile,
+        );
+        await migrator.createTable(downloadSegments);
+      }
+    },
+  );
 
   static AppDatabase memory() => AppDatabase(NativeDatabase.memory());
 

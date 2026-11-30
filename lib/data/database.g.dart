@@ -794,6 +794,17 @@ class $SettingsEntriesTable extends SettingsEntries
     requiredDuringInsert: false,
     defaultValue: const Constant(3),
   );
+  static const VerificationMeta _connectionsPerFileMeta =
+      const VerificationMeta('connectionsPerFile');
+  @override
+  late final GeneratedColumn<int> connectionsPerFile = GeneratedColumn<int>(
+    'connections_per_file',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(4),
+  );
   static const VerificationMeta _saveLocatorMeta = const VerificationMeta(
     'saveLocator',
   );
@@ -820,6 +831,7 @@ class $SettingsEntriesTable extends SettingsEntries
   List<GeneratedColumn> get $columns => [
     id,
     maxConcurrent,
+    connectionsPerFile,
     saveLocator,
     saveLabel,
   ];
@@ -844,6 +856,15 @@ class $SettingsEntriesTable extends SettingsEntries
         maxConcurrent.isAcceptableOrUnknown(
           data['max_concurrent']!,
           _maxConcurrentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('connections_per_file')) {
+      context.handle(
+        _connectionsPerFileMeta,
+        connectionsPerFile.isAcceptableOrUnknown(
+          data['connections_per_file']!,
+          _connectionsPerFileMeta,
         ),
       );
     }
@@ -879,6 +900,10 @@ class $SettingsEntriesTable extends SettingsEntries
         DriftSqlType.int,
         data['${effectivePrefix}max_concurrent'],
       )!,
+      connectionsPerFile: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}connections_per_file'],
+      )!,
       saveLocator: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}save_locator'],
@@ -899,11 +924,13 @@ class $SettingsEntriesTable extends SettingsEntries
 class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final int id;
   final int maxConcurrent;
+  final int connectionsPerFile;
   final String? saveLocator;
   final String? saveLabel;
   const SettingsRow({
     required this.id,
     required this.maxConcurrent,
+    required this.connectionsPerFile,
     this.saveLocator,
     this.saveLabel,
   });
@@ -912,6 +939,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['max_concurrent'] = Variable<int>(maxConcurrent);
+    map['connections_per_file'] = Variable<int>(connectionsPerFile);
     if (!nullToAbsent || saveLocator != null) {
       map['save_locator'] = Variable<String>(saveLocator);
     }
@@ -925,6 +953,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return SettingsEntriesCompanion(
       id: Value(id),
       maxConcurrent: Value(maxConcurrent),
+      connectionsPerFile: Value(connectionsPerFile),
       saveLocator: saveLocator == null && nullToAbsent
           ? const Value.absent()
           : Value(saveLocator),
@@ -942,6 +971,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return SettingsRow(
       id: serializer.fromJson<int>(json['id']),
       maxConcurrent: serializer.fromJson<int>(json['maxConcurrent']),
+      connectionsPerFile: serializer.fromJson<int>(json['connectionsPerFile']),
       saveLocator: serializer.fromJson<String?>(json['saveLocator']),
       saveLabel: serializer.fromJson<String?>(json['saveLabel']),
     );
@@ -952,6 +982,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'maxConcurrent': serializer.toJson<int>(maxConcurrent),
+      'connectionsPerFile': serializer.toJson<int>(connectionsPerFile),
       'saveLocator': serializer.toJson<String?>(saveLocator),
       'saveLabel': serializer.toJson<String?>(saveLabel),
     };
@@ -960,11 +991,13 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   SettingsRow copyWith({
     int? id,
     int? maxConcurrent,
+    int? connectionsPerFile,
     Value<String?> saveLocator = const Value.absent(),
     Value<String?> saveLabel = const Value.absent(),
   }) => SettingsRow(
     id: id ?? this.id,
     maxConcurrent: maxConcurrent ?? this.maxConcurrent,
+    connectionsPerFile: connectionsPerFile ?? this.connectionsPerFile,
     saveLocator: saveLocator.present ? saveLocator.value : this.saveLocator,
     saveLabel: saveLabel.present ? saveLabel.value : this.saveLabel,
   );
@@ -974,6 +1007,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       maxConcurrent: data.maxConcurrent.present
           ? data.maxConcurrent.value
           : this.maxConcurrent,
+      connectionsPerFile: data.connectionsPerFile.present
+          ? data.connectionsPerFile.value
+          : this.connectionsPerFile,
       saveLocator: data.saveLocator.present
           ? data.saveLocator.value
           : this.saveLocator,
@@ -986,6 +1022,7 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     return (StringBuffer('SettingsRow(')
           ..write('id: $id, ')
           ..write('maxConcurrent: $maxConcurrent, ')
+          ..write('connectionsPerFile: $connectionsPerFile, ')
           ..write('saveLocator: $saveLocator, ')
           ..write('saveLabel: $saveLabel')
           ..write(')'))
@@ -993,13 +1030,20 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   }
 
   @override
-  int get hashCode => Object.hash(id, maxConcurrent, saveLocator, saveLabel);
+  int get hashCode => Object.hash(
+    id,
+    maxConcurrent,
+    connectionsPerFile,
+    saveLocator,
+    saveLabel,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SettingsRow &&
           other.id == this.id &&
           other.maxConcurrent == this.maxConcurrent &&
+          other.connectionsPerFile == this.connectionsPerFile &&
           other.saveLocator == this.saveLocator &&
           other.saveLabel == this.saveLabel);
 }
@@ -1007,29 +1051,35 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
 class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
   final Value<int> id;
   final Value<int> maxConcurrent;
+  final Value<int> connectionsPerFile;
   final Value<String?> saveLocator;
   final Value<String?> saveLabel;
   const SettingsEntriesCompanion({
     this.id = const Value.absent(),
     this.maxConcurrent = const Value.absent(),
+    this.connectionsPerFile = const Value.absent(),
     this.saveLocator = const Value.absent(),
     this.saveLabel = const Value.absent(),
   });
   SettingsEntriesCompanion.insert({
     this.id = const Value.absent(),
     this.maxConcurrent = const Value.absent(),
+    this.connectionsPerFile = const Value.absent(),
     this.saveLocator = const Value.absent(),
     this.saveLabel = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
     Expression<int>? maxConcurrent,
+    Expression<int>? connectionsPerFile,
     Expression<String>? saveLocator,
     Expression<String>? saveLabel,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (maxConcurrent != null) 'max_concurrent': maxConcurrent,
+      if (connectionsPerFile != null)
+        'connections_per_file': connectionsPerFile,
       if (saveLocator != null) 'save_locator': saveLocator,
       if (saveLabel != null) 'save_label': saveLabel,
     });
@@ -1038,12 +1088,14 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
   SettingsEntriesCompanion copyWith({
     Value<int>? id,
     Value<int>? maxConcurrent,
+    Value<int>? connectionsPerFile,
     Value<String?>? saveLocator,
     Value<String?>? saveLabel,
   }) {
     return SettingsEntriesCompanion(
       id: id ?? this.id,
       maxConcurrent: maxConcurrent ?? this.maxConcurrent,
+      connectionsPerFile: connectionsPerFile ?? this.connectionsPerFile,
       saveLocator: saveLocator ?? this.saveLocator,
       saveLabel: saveLabel ?? this.saveLabel,
     );
@@ -1057,6 +1109,9 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     }
     if (maxConcurrent.present) {
       map['max_concurrent'] = Variable<int>(maxConcurrent.value);
+    }
+    if (connectionsPerFile.present) {
+      map['connections_per_file'] = Variable<int>(connectionsPerFile.value);
     }
     if (saveLocator.present) {
       map['save_locator'] = Variable<String>(saveLocator.value);
@@ -1072,8 +1127,385 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     return (StringBuffer('SettingsEntriesCompanion(')
           ..write('id: $id, ')
           ..write('maxConcurrent: $maxConcurrent, ')
+          ..write('connectionsPerFile: $connectionsPerFile, ')
           ..write('saveLocator: $saveLocator, ')
           ..write('saveLabel: $saveLabel')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DownloadSegmentsTable extends DownloadSegments
+    with TableInfo<$DownloadSegmentsTable, SegmentRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DownloadSegmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _segmentIndexMeta = const VerificationMeta(
+    'segmentIndex',
+  );
+  @override
+  late final GeneratedColumn<int> segmentIndex = GeneratedColumn<int>(
+    'segment_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rangeStartMeta = const VerificationMeta(
+    'rangeStart',
+  );
+  @override
+  late final GeneratedColumn<int> rangeStart = GeneratedColumn<int>(
+    'range_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rangeEndMeta = const VerificationMeta(
+    'rangeEnd',
+  );
+  @override
+  late final GeneratedColumn<int> rangeEnd = GeneratedColumn<int>(
+    'range_end',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bytesWrittenMeta = const VerificationMeta(
+    'bytesWritten',
+  );
+  @override
+  late final GeneratedColumn<int> bytesWritten = GeneratedColumn<int>(
+    'bytes_written',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    taskId,
+    segmentIndex,
+    rangeStart,
+    rangeEnd,
+    bytesWritten,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'download_segments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SegmentRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('segment_index')) {
+      context.handle(
+        _segmentIndexMeta,
+        segmentIndex.isAcceptableOrUnknown(
+          data['segment_index']!,
+          _segmentIndexMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_segmentIndexMeta);
+    }
+    if (data.containsKey('range_start')) {
+      context.handle(
+        _rangeStartMeta,
+        rangeStart.isAcceptableOrUnknown(data['range_start']!, _rangeStartMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rangeStartMeta);
+    }
+    if (data.containsKey('range_end')) {
+      context.handle(
+        _rangeEndMeta,
+        rangeEnd.isAcceptableOrUnknown(data['range_end']!, _rangeEndMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rangeEndMeta);
+    }
+    if (data.containsKey('bytes_written')) {
+      context.handle(
+        _bytesWrittenMeta,
+        bytesWritten.isAcceptableOrUnknown(
+          data['bytes_written']!,
+          _bytesWrittenMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {taskId, segmentIndex};
+  @override
+  SegmentRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SegmentRow(
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      segmentIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}segment_index'],
+      )!,
+      rangeStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}range_start'],
+      )!,
+      rangeEnd: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}range_end'],
+      )!,
+      bytesWritten: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bytes_written'],
+      )!,
+    );
+  }
+
+  @override
+  $DownloadSegmentsTable createAlias(String alias) {
+    return $DownloadSegmentsTable(attachedDatabase, alias);
+  }
+}
+
+class SegmentRow extends DataClass implements Insertable<SegmentRow> {
+  final String taskId;
+  final int segmentIndex;
+  final int rangeStart;
+  final int rangeEnd;
+  final int bytesWritten;
+  const SegmentRow({
+    required this.taskId,
+    required this.segmentIndex,
+    required this.rangeStart,
+    required this.rangeEnd,
+    required this.bytesWritten,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['task_id'] = Variable<String>(taskId);
+    map['segment_index'] = Variable<int>(segmentIndex);
+    map['range_start'] = Variable<int>(rangeStart);
+    map['range_end'] = Variable<int>(rangeEnd);
+    map['bytes_written'] = Variable<int>(bytesWritten);
+    return map;
+  }
+
+  DownloadSegmentsCompanion toCompanion(bool nullToAbsent) {
+    return DownloadSegmentsCompanion(
+      taskId: Value(taskId),
+      segmentIndex: Value(segmentIndex),
+      rangeStart: Value(rangeStart),
+      rangeEnd: Value(rangeEnd),
+      bytesWritten: Value(bytesWritten),
+    );
+  }
+
+  factory SegmentRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SegmentRow(
+      taskId: serializer.fromJson<String>(json['taskId']),
+      segmentIndex: serializer.fromJson<int>(json['segmentIndex']),
+      rangeStart: serializer.fromJson<int>(json['rangeStart']),
+      rangeEnd: serializer.fromJson<int>(json['rangeEnd']),
+      bytesWritten: serializer.fromJson<int>(json['bytesWritten']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'taskId': serializer.toJson<String>(taskId),
+      'segmentIndex': serializer.toJson<int>(segmentIndex),
+      'rangeStart': serializer.toJson<int>(rangeStart),
+      'rangeEnd': serializer.toJson<int>(rangeEnd),
+      'bytesWritten': serializer.toJson<int>(bytesWritten),
+    };
+  }
+
+  SegmentRow copyWith({
+    String? taskId,
+    int? segmentIndex,
+    int? rangeStart,
+    int? rangeEnd,
+    int? bytesWritten,
+  }) => SegmentRow(
+    taskId: taskId ?? this.taskId,
+    segmentIndex: segmentIndex ?? this.segmentIndex,
+    rangeStart: rangeStart ?? this.rangeStart,
+    rangeEnd: rangeEnd ?? this.rangeEnd,
+    bytesWritten: bytesWritten ?? this.bytesWritten,
+  );
+  SegmentRow copyWithCompanion(DownloadSegmentsCompanion data) {
+    return SegmentRow(
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      segmentIndex: data.segmentIndex.present
+          ? data.segmentIndex.value
+          : this.segmentIndex,
+      rangeStart: data.rangeStart.present
+          ? data.rangeStart.value
+          : this.rangeStart,
+      rangeEnd: data.rangeEnd.present ? data.rangeEnd.value : this.rangeEnd,
+      bytesWritten: data.bytesWritten.present
+          ? data.bytesWritten.value
+          : this.bytesWritten,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SegmentRow(')
+          ..write('taskId: $taskId, ')
+          ..write('segmentIndex: $segmentIndex, ')
+          ..write('rangeStart: $rangeStart, ')
+          ..write('rangeEnd: $rangeEnd, ')
+          ..write('bytesWritten: $bytesWritten')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(taskId, segmentIndex, rangeStart, rangeEnd, bytesWritten);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SegmentRow &&
+          other.taskId == this.taskId &&
+          other.segmentIndex == this.segmentIndex &&
+          other.rangeStart == this.rangeStart &&
+          other.rangeEnd == this.rangeEnd &&
+          other.bytesWritten == this.bytesWritten);
+}
+
+class DownloadSegmentsCompanion extends UpdateCompanion<SegmentRow> {
+  final Value<String> taskId;
+  final Value<int> segmentIndex;
+  final Value<int> rangeStart;
+  final Value<int> rangeEnd;
+  final Value<int> bytesWritten;
+  final Value<int> rowid;
+  const DownloadSegmentsCompanion({
+    this.taskId = const Value.absent(),
+    this.segmentIndex = const Value.absent(),
+    this.rangeStart = const Value.absent(),
+    this.rangeEnd = const Value.absent(),
+    this.bytesWritten = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DownloadSegmentsCompanion.insert({
+    required String taskId,
+    required int segmentIndex,
+    required int rangeStart,
+    required int rangeEnd,
+    this.bytesWritten = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : taskId = Value(taskId),
+       segmentIndex = Value(segmentIndex),
+       rangeStart = Value(rangeStart),
+       rangeEnd = Value(rangeEnd);
+  static Insertable<SegmentRow> custom({
+    Expression<String>? taskId,
+    Expression<int>? segmentIndex,
+    Expression<int>? rangeStart,
+    Expression<int>? rangeEnd,
+    Expression<int>? bytesWritten,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (taskId != null) 'task_id': taskId,
+      if (segmentIndex != null) 'segment_index': segmentIndex,
+      if (rangeStart != null) 'range_start': rangeStart,
+      if (rangeEnd != null) 'range_end': rangeEnd,
+      if (bytesWritten != null) 'bytes_written': bytesWritten,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DownloadSegmentsCompanion copyWith({
+    Value<String>? taskId,
+    Value<int>? segmentIndex,
+    Value<int>? rangeStart,
+    Value<int>? rangeEnd,
+    Value<int>? bytesWritten,
+    Value<int>? rowid,
+  }) {
+    return DownloadSegmentsCompanion(
+      taskId: taskId ?? this.taskId,
+      segmentIndex: segmentIndex ?? this.segmentIndex,
+      rangeStart: rangeStart ?? this.rangeStart,
+      rangeEnd: rangeEnd ?? this.rangeEnd,
+      bytesWritten: bytesWritten ?? this.bytesWritten,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (segmentIndex.present) {
+      map['segment_index'] = Variable<int>(segmentIndex.value);
+    }
+    if (rangeStart.present) {
+      map['range_start'] = Variable<int>(rangeStart.value);
+    }
+    if (rangeEnd.present) {
+      map['range_end'] = Variable<int>(rangeEnd.value);
+    }
+    if (bytesWritten.present) {
+      map['bytes_written'] = Variable<int>(bytesWritten.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DownloadSegmentsCompanion(')
+          ..write('taskId: $taskId, ')
+          ..write('segmentIndex: $segmentIndex, ')
+          ..write('rangeStart: $rangeStart, ')
+          ..write('rangeEnd: $rangeEnd, ')
+          ..write('bytesWritten: $bytesWritten, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -1086,6 +1518,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SettingsEntriesTable settingsEntries = $SettingsEntriesTable(
     this,
   );
+  late final $DownloadSegmentsTable downloadSegments = $DownloadSegmentsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1093,6 +1528,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     downloadTasks,
     settingsEntries,
+    downloadSegments,
   ];
 }
 
@@ -1466,6 +1902,7 @@ typedef $$SettingsEntriesTableCreateCompanionBuilder =
     SettingsEntriesCompanion Function({
       Value<int> id,
       Value<int> maxConcurrent,
+      Value<int> connectionsPerFile,
       Value<String?> saveLocator,
       Value<String?> saveLabel,
     });
@@ -1473,6 +1910,7 @@ typedef $$SettingsEntriesTableUpdateCompanionBuilder =
     SettingsEntriesCompanion Function({
       Value<int> id,
       Value<int> maxConcurrent,
+      Value<int> connectionsPerFile,
       Value<String?> saveLocator,
       Value<String?> saveLabel,
     });
@@ -1493,6 +1931,11 @@ class $$SettingsEntriesTableFilterComposer
 
   ColumnFilters<int> get maxConcurrent => $composableBuilder(
     column: $table.maxConcurrent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get connectionsPerFile => $composableBuilder(
+    column: $table.connectionsPerFile,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1526,6 +1969,11 @@ class $$SettingsEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get connectionsPerFile => $composableBuilder(
+    column: $table.connectionsPerFile,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get saveLocator => $composableBuilder(
     column: $table.saveLocator,
     builder: (column) => ColumnOrderings(column),
@@ -1551,6 +1999,11 @@ class $$SettingsEntriesTableAnnotationComposer
 
   GeneratedColumn<int> get maxConcurrent => $composableBuilder(
     column: $table.maxConcurrent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get connectionsPerFile => $composableBuilder(
+    column: $table.connectionsPerFile,
     builder: (column) => column,
   );
 
@@ -1598,11 +2051,13 @@ class $$SettingsEntriesTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<int> maxConcurrent = const Value.absent(),
+                Value<int> connectionsPerFile = const Value.absent(),
                 Value<String?> saveLocator = const Value.absent(),
                 Value<String?> saveLabel = const Value.absent(),
               }) => SettingsEntriesCompanion(
                 id: id,
                 maxConcurrent: maxConcurrent,
+                connectionsPerFile: connectionsPerFile,
                 saveLocator: saveLocator,
                 saveLabel: saveLabel,
               ),
@@ -1610,11 +2065,13 @@ class $$SettingsEntriesTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<int> maxConcurrent = const Value.absent(),
+                Value<int> connectionsPerFile = const Value.absent(),
                 Value<String?> saveLocator = const Value.absent(),
                 Value<String?> saveLabel = const Value.absent(),
               }) => SettingsEntriesCompanion.insert(
                 id: id,
                 maxConcurrent: maxConcurrent,
+                connectionsPerFile: connectionsPerFile,
                 saveLocator: saveLocator,
                 saveLabel: saveLabel,
               ),
@@ -1652,6 +2109,223 @@ typedef $$SettingsEntriesTableProcessedTableManager =
       SettingsRow,
       PrefetchHooks Function()
     >;
+typedef $$DownloadSegmentsTableCreateCompanionBuilder =
+    DownloadSegmentsCompanion Function({
+      required String taskId,
+      required int segmentIndex,
+      required int rangeStart,
+      required int rangeEnd,
+      Value<int> bytesWritten,
+      Value<int> rowid,
+    });
+typedef $$DownloadSegmentsTableUpdateCompanionBuilder =
+    DownloadSegmentsCompanion Function({
+      Value<String> taskId,
+      Value<int> segmentIndex,
+      Value<int> rangeStart,
+      Value<int> rangeEnd,
+      Value<int> bytesWritten,
+      Value<int> rowid,
+    });
+
+class $$DownloadSegmentsTableFilterComposer
+    extends Composer<_$AppDatabase, $DownloadSegmentsTable> {
+  $$DownloadSegmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get segmentIndex => $composableBuilder(
+    column: $table.segmentIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get rangeStart => $composableBuilder(
+    column: $table.rangeStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get rangeEnd => $composableBuilder(
+    column: $table.rangeEnd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bytesWritten => $composableBuilder(
+    column: $table.bytesWritten,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DownloadSegmentsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DownloadSegmentsTable> {
+  $$DownloadSegmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get segmentIndex => $composableBuilder(
+    column: $table.segmentIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get rangeStart => $composableBuilder(
+    column: $table.rangeStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get rangeEnd => $composableBuilder(
+    column: $table.rangeEnd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bytesWritten => $composableBuilder(
+    column: $table.bytesWritten,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DownloadSegmentsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DownloadSegmentsTable> {
+  $$DownloadSegmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<int> get segmentIndex => $composableBuilder(
+    column: $table.segmentIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get rangeStart => $composableBuilder(
+    column: $table.rangeStart,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get rangeEnd =>
+      $composableBuilder(column: $table.rangeEnd, builder: (column) => column);
+
+  GeneratedColumn<int> get bytesWritten => $composableBuilder(
+    column: $table.bytesWritten,
+    builder: (column) => column,
+  );
+}
+
+class $$DownloadSegmentsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DownloadSegmentsTable,
+          SegmentRow,
+          $$DownloadSegmentsTableFilterComposer,
+          $$DownloadSegmentsTableOrderingComposer,
+          $$DownloadSegmentsTableAnnotationComposer,
+          $$DownloadSegmentsTableCreateCompanionBuilder,
+          $$DownloadSegmentsTableUpdateCompanionBuilder,
+          (
+            SegmentRow,
+            BaseReferences<_$AppDatabase, $DownloadSegmentsTable, SegmentRow>,
+          ),
+          SegmentRow,
+          PrefetchHooks Function()
+        > {
+  $$DownloadSegmentsTableTableManager(
+    _$AppDatabase db,
+    $DownloadSegmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DownloadSegmentsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DownloadSegmentsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DownloadSegmentsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> taskId = const Value.absent(),
+                Value<int> segmentIndex = const Value.absent(),
+                Value<int> rangeStart = const Value.absent(),
+                Value<int> rangeEnd = const Value.absent(),
+                Value<int> bytesWritten = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DownloadSegmentsCompanion(
+                taskId: taskId,
+                segmentIndex: segmentIndex,
+                rangeStart: rangeStart,
+                rangeEnd: rangeEnd,
+                bytesWritten: bytesWritten,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String taskId,
+                required int segmentIndex,
+                required int rangeStart,
+                required int rangeEnd,
+                Value<int> bytesWritten = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DownloadSegmentsCompanion.insert(
+                taskId: taskId,
+                segmentIndex: segmentIndex,
+                rangeStart: rangeStart,
+                rangeEnd: rangeEnd,
+                bytesWritten: bytesWritten,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DownloadSegmentsTable, SegmentRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DownloadSegmentsTable,
+                    SegmentRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DownloadSegmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DownloadSegmentsTable,
+      SegmentRow,
+      $$DownloadSegmentsTableFilterComposer,
+      $$DownloadSegmentsTableOrderingComposer,
+      $$DownloadSegmentsTableAnnotationComposer,
+      $$DownloadSegmentsTableCreateCompanionBuilder,
+      $$DownloadSegmentsTableUpdateCompanionBuilder,
+      (
+        SegmentRow,
+        BaseReferences<_$AppDatabase, $DownloadSegmentsTable, SegmentRow>,
+      ),
+      SegmentRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1660,4 +2334,6 @@ class $AppDatabaseManager {
       $$DownloadTasksTableTableManager(_db, _db.downloadTasks);
   $$SettingsEntriesTableTableManager get settingsEntries =>
       $$SettingsEntriesTableTableManager(_db, _db.settingsEntries);
+  $$DownloadSegmentsTableTableManager get downloadSegments =>
+      $$DownloadSegmentsTableTableManager(_db, _db.downloadSegments);
 }

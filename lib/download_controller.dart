@@ -10,6 +10,7 @@ import 'domain/add_candidates.dart';
 import 'domain/app_settings.dart';
 import 'domain/byte_format.dart';
 import 'domain/download_errors.dart';
+import 'domain/download_segment.dart';
 import 'domain/download_status.dart';
 import 'domain/download_task.dart';
 import 'domain/filename.dart';
@@ -218,6 +219,12 @@ class DownloadController extends ChangeNotifier {
     await _apply(plan);
   }
 
+  Future<void> setConnectionsPerFile(int value) async {
+    settings = settings.copyWith(connectionsPerFile: clampConnections(value));
+    await _settingsRepository.save(settings);
+    notifyListeners();
+  }
+
   Future<void> abortForExit() async {
     final jobs = _jobs.values.toList();
     for (final job in jobs) {
@@ -274,6 +281,8 @@ class DownloadController extends ChangeNotifier {
         url: Uri.parse(current.url),
         etag: current.etag,
         lastModified: current.lastModified,
+        connections: settings.connectionsPerFile,
+        savedSegments: current.segments,
         partialLength: () {
           final latest = _find(id) ?? current;
           return _storage.partialLength(latest.directory, latest.fileName);
@@ -283,6 +292,7 @@ class DownloadController extends ChangeNotifier {
         },
         shouldStop: () => job.reason != _StopReason.none,
         onProgress: (progress) => _onProgress(id, progress),
+        onSegments: (segments) => _rememberSegments(id, segments),
       );
       if (result.completed) {
         await _complete(id, result);
@@ -348,6 +358,7 @@ class DownloadController extends ChangeNotifier {
       etag: progress.etag ?? task.etag,
       lastModified: progress.lastModified ?? task.lastModified,
       resumable: progress.resumable,
+      segments: progress.segments,
       updatedAt: DateTime.now(),
     );
     _replace(updated);
@@ -379,6 +390,7 @@ class DownloadController extends ChangeNotifier {
         etag: result.etag ?? task.etag,
         lastModified: result.lastModified ?? task.lastModified,
         resumable: result.resumable,
+        segments: result.segments,
         updatedAt: DateTime.now(),
       ),
     );
@@ -401,6 +413,7 @@ class DownloadController extends ChangeNotifier {
         etag: result?.etag ?? task.etag,
         lastModified: result?.lastModified ?? task.lastModified,
         resumable: result?.resumable ?? task.resumable,
+        segments: result?.segments ?? task.segments,
         updatedAt: DateTime.now(),
       ),
     );
@@ -428,6 +441,7 @@ class DownloadController extends ChangeNotifier {
       etag: result.etag ?? task.etag,
       lastModified: result.lastModified ?? task.lastModified,
       resumable: result.resumable,
+      segments: result.segments,
       updatedAt: DateTime.now(),
     );
     _replace(updated);
@@ -453,7 +467,7 @@ class DownloadController extends ChangeNotifier {
       );
       if (usedByTask) return true;
       if (await _storage.exists(directory, name)) return true;
-      if (!ownsName && await _storage.exists(directory, '$name.part')) {
+      if (!ownsName && await _storage.hasPartial(directory, name)) {
         return true;
       }
       return false;
@@ -465,6 +479,25 @@ class DownloadController extends ChangeNotifier {
       if (!await taken(candidate)) return candidate;
     }
     throw StateError('no free file name');
+  }
+
+  Future<void> _rememberSegments(
+    String id,
+    List<DownloadSegment> segments,
+  ) async {
+    final task = _find(id);
+    if (task == null) return;
+    final received = segments.fold<int>(
+      0,
+      (sum, segment) => sum + segment.written,
+    );
+    final updated = task.copyWith(
+      segments: segments,
+      bytesReceived: segments.isEmpty ? 0 : received,
+      updatedAt: DateTime.now(),
+    );
+    _replace(updated);
+    await _tasks.upsert(updated);
   }
 
   Future<SaveLocation> _resolveLocation() async {

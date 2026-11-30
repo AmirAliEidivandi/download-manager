@@ -22,14 +22,25 @@ abstract class StorageGateway {
   Future<void> showInFolder(String locator, String name);
   Future<DownloadDestination> destination(String locator, String name);
   Future<void> setDownloadsActive(bool active);
+
+  Future<bool> hasPartial(String locator, String name) async {
+    if (await exists(locator, '$name.part')) return true;
+    for (var index = 0; index < 8; index++) {
+      if (await exists(locator, '$name.part.$index')) return true;
+    }
+    return false;
+  }
 }
 
-class FilesystemStorageGateway implements StorageGateway {
+class FilesystemStorageGateway extends StorageGateway {
   @override
   Future<SaveLocation> defaultLocation() async {
     final downloads = await getDownloadsDirectory();
     final directory = downloads ?? await getApplicationDocumentsDirectory();
-    return SaveLocation(locator: 'path:${directory.path}', label: directory.path);
+    return SaveLocation(
+      locator: 'path:${directory.path}',
+      label: directory.path,
+    );
   }
 
   @override
@@ -64,6 +75,15 @@ class FilesystemStorageGateway implements StorageGateway {
   Future<void> deletePartial(String locator, String name) async {
     final partial = File(_file(locator, '$name.part'));
     if (await partial.exists()) await partial.delete();
+    final directory = Directory(filesystemPath(locator));
+    if (!await directory.exists()) return;
+    final prefix = '$name.part.';
+    await for (final entity in directory.list()) {
+      if (entity is! File) continue;
+      if (p.basename(entity.path).startsWith(prefix)) {
+        await entity.delete();
+      }
+    }
   }
 
   @override
@@ -113,15 +133,18 @@ String filesystemPath(String locator) {
   return locator.substring(prefix.length);
 }
 
-class AndroidStorageGateway implements StorageGateway {
+class AndroidStorageGateway extends StorageGateway {
   AndroidStorageGateway([MethodChannel? channel])
-    : _channel = channel ?? const MethodChannel('com.downloadmanager.app/platform');
+    : _channel =
+          channel ?? const MethodChannel('com.downloadmanager.app/platform');
 
   final MethodChannel _channel;
 
   @override
   Future<SaveLocation> defaultLocation() async {
-    final raw = await _channel.invokeMapMethod<String, String>('defaultLocation');
+    final raw = await _channel.invokeMapMethod<String, String>(
+      'defaultLocation',
+    );
     final locator = raw?['locator'];
     final label = raw?['label'];
     if (locator == null || locator.isEmpty) {
@@ -136,7 +159,10 @@ class AndroidStorageGateway implements StorageGateway {
     if (raw == null) return null;
     final locator = raw['locator'];
     if (locator == null || locator.isEmpty) return null;
-    return SaveLocation(locator: locator, label: raw['label'] ?? 'پوشه انتخاب‌شده');
+    return SaveLocation(
+      locator: locator,
+      label: raw['label'] ?? 'پوشه انتخاب‌شده',
+    );
   }
 
   @override
@@ -239,13 +265,58 @@ class AndroidDownloadDestination implements DownloadDestination {
     return _ChannelWriter(_channel, session);
   }
 
+  bool _stitched = false;
+
+  @override
+  Future<int> segmentLength(int index) async {
+    final length = await _channel.invokeMethod<int>('segmentLength', {
+      'locator': locator,
+      'fileName': fileName,
+      'index': index,
+    });
+    return length ?? 0;
+  }
+
+  @override
+  Future<ByteWriter> openSegment(int index, {required int truncateTo}) async {
+    final session = await _channel.invokeMethod<String>('openSegment', {
+      'locator': locator,
+      'fileName': fileName,
+      'index': index,
+      'truncateTo': truncateTo,
+    });
+    if (session == null || session.isEmpty) {
+      throw StateError('segment file was not opened');
+    }
+    _session = session;
+    return _ChannelWriter(_channel, session);
+  }
+
+  @override
+  Future<void> stitchSegments(int count) async {
+    await _channel.invokeMethod<void>('stitchSegments', {
+      'locator': locator,
+      'fileName': fileName,
+      'count': count,
+    });
+    _stitched = true;
+    _session = null;
+  }
+
   @override
   Future<void> commit() {
+    if (_stitched) {
+      return _channel.invokeMethod('commitPartial', {
+        'locator': locator,
+        'fileName': fileName,
+      });
+    }
     return _channel.invokeMethod('commit', {'session': _session});
   }
 
   @override
   Future<void> discard() {
+    _stitched = false;
     return _channel.invokeMethod('discard', {
       'session': _session,
       'locator': locator,

@@ -28,6 +28,7 @@ abstract final class Fa {
   static const saveFolder = 'محل ذخیره';
   static const changeFolder = 'تغییر';
   static const concurrency = 'دانلود هم‌زمان';
+  static const connectionsPerFile = 'اتصال هر فایل';
   static const show = 'نمایش';
   static const quit = 'خروج';
   static const all = 'همه';

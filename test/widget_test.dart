@@ -87,24 +87,33 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
 
+    tester.view.physicalSize = const Size(780, 900);
+    await tester.pumpWidget(DownloadApp(controller: controller));
+    await tester.pump();
     await tester.tap(find.byTooltip(Fa.settings));
     await tester.pumpAndSettle();
     expect(find.text(Fa.saveFolder), findsOneWidget);
     expect(find.text(Fa.concurrency), findsOneWidget);
+    expect(find.text(Fa.connectionsPerFile), findsOneWidget);
     expect(
-      tester.getCenter(find.text(toPersianDigits('1'))).dx,
-      greaterThan(tester.getCenter(find.text(toPersianDigits('5'))).dx),
+      tester.getCenter(find.byKey(const ValueKey('concurrent-1'))).dx,
+      greaterThan(
+        tester.getCenter(find.byKey(const ValueKey('concurrent-5'))).dx,
+      ),
     );
-    await tester.tap(find.text(toPersianDigits('4')));
+    await tester.tap(find.byKey(const ValueKey('concurrent-4')));
     await tester.pumpAndSettle();
     expect(controller.settings.maxConcurrent, 4);
+    await tester.tap(find.byKey(const ValueKey('connections-6')));
+    await tester.pumpAndSettle();
+    expect(controller.settings.connectionsPerFile, 6);
     expect(tester.takeException(), isNull);
 
     await database.close();
   });
 }
 
-class _FakeStorage implements StorageGateway {
+class _FakeStorage extends StorageGateway {
   @override
   Future<SaveLocation> defaultLocation() async {
     return const SaveLocation(locator: 'path:C:/Downloads', label: 'Downloads');

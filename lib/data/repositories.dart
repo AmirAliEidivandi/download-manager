@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../domain/app_settings.dart';
+import '../domain/download_segment.dart';
 import '../domain/download_status.dart';
 import '../domain/download_task.dart';
 import 'database.dart';
@@ -12,27 +13,71 @@ class TaskRepository {
 
   Future<List<DownloadTask>> all() async {
     final rows = await _database.select(_database.downloadTasks).get();
-    return rows.map(_toTask).toList();
+    final segmentRows = await _database
+        .select(_database.downloadSegments)
+        .get();
+    final grouped = <String, List<DownloadSegment>>{};
+    for (final row in segmentRows) {
+      grouped
+          .putIfAbsent(row.taskId, () => [])
+          .add(
+            DownloadSegment(
+              index: row.segmentIndex,
+              start: row.rangeStart,
+              end: row.rangeEnd,
+              written: row.bytesWritten,
+            ),
+          );
+    }
+    for (final segments in grouped.values) {
+      segments.sort((a, b) => a.index.compareTo(b.index));
+    }
+    return [for (final row in rows) _toTask(row, grouped[row.id] ?? const [])];
   }
 
   Future<void> upsert(DownloadTask task) => upsertAll([task]);
 
   Future<void> upsertAll(Iterable<DownloadTask> tasks) async {
-    await _database.batch((batch) {
-      batch.insertAllOnConflictUpdate(
-        _database.downloadTasks,
-        [for (final task in tasks) _companion(task)],
-      );
+    final list = tasks.toList();
+    await _database.transaction(() async {
+      await _database.batch((batch) {
+        batch.insertAllOnConflictUpdate(_database.downloadTasks, [
+          for (final task in list) _companion(task),
+        ]);
+      });
+      for (final task in list) {
+        await (_database.delete(
+          _database.downloadSegments,
+        )..where((row) => row.taskId.equals(task.id))).go();
+        if (task.segments.isEmpty) continue;
+        await _database.batch((batch) {
+          batch.insertAll(_database.downloadSegments, [
+            for (final segment in task.segments)
+              DownloadSegmentsCompanion.insert(
+                taskId: task.id,
+                segmentIndex: segment.index,
+                rangeStart: segment.start,
+                rangeEnd: segment.end,
+                bytesWritten: Value(segment.written),
+              ),
+          ]);
+        });
+      }
     });
   }
 
-  Future<void> delete(String id) {
-    return (_database.delete(_database.downloadTasks)
-          ..where((row) => row.id.equals(id)))
-        .go();
+  Future<void> delete(String id) async {
+    await _database.transaction(() async {
+      await (_database.delete(
+        _database.downloadSegments,
+      )..where((row) => row.taskId.equals(id))).go();
+      await (_database.delete(
+        _database.downloadTasks,
+      )..where((row) => row.id.equals(id))).go();
+    });
   }
 
-  DownloadTask _toTask(TaskRow row) {
+  DownloadTask _toTask(TaskRow row, List<DownloadSegment> segments) {
     return DownloadTask(
       id: row.id,
       url: row.url,
@@ -47,6 +92,7 @@ class TaskRepository {
       errorMessage: row.errorMessage,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      segments: segments,
     );
   }
 
@@ -75,31 +121,38 @@ class SettingsRepository {
   final AppDatabase _database;
 
   Future<AppSettings> load() async {
-    final row = await (_database.select(_database.settingsEntries)
-          ..where((entry) => entry.id.equals(1)))
-        .getSingleOrNull();
+    final row = await (_database.select(
+      _database.settingsEntries,
+    )..where((entry) => entry.id.equals(1))).getSingleOrNull();
     if (row == null) {
       return const AppSettings(
         maxConcurrent: AppSettings.defaultMaxConcurrent,
+        connectionsPerFile: AppSettings.defaultConnectionsPerFile,
         saveLocator: null,
         saveLabel: null,
       );
     }
     return AppSettings(
       maxConcurrent: clampConcurrent(row.maxConcurrent),
+      connectionsPerFile: clampConnections(row.connectionsPerFile),
       saveLocator: row.saveLocator,
       saveLabel: row.saveLabel,
     );
   }
 
   Future<void> save(AppSettings settings) {
-    return _database.into(_database.settingsEntries).insertOnConflictUpdate(
-      SettingsEntriesCompanion.insert(
-        id: const Value(1),
-        maxConcurrent: Value(clampConcurrent(settings.maxConcurrent)),
-        saveLocator: Value(settings.saveLocator),
-        saveLabel: Value(settings.saveLabel),
-      ),
-    );
+    return _database
+        .into(_database.settingsEntries)
+        .insertOnConflictUpdate(
+          SettingsEntriesCompanion.insert(
+            id: const Value(1),
+            maxConcurrent: Value(clampConcurrent(settings.maxConcurrent)),
+            connectionsPerFile: Value(
+              clampConnections(settings.connectionsPerFile),
+            ),
+            saveLocator: Value(settings.saveLocator),
+            saveLabel: Value(settings.saveLabel),
+          ),
+        );
   }
 }

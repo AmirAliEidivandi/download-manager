@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.core.app.ActivityCompat
@@ -26,6 +27,9 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -94,6 +98,13 @@ class PlatformBridge(private val activity: Activity) : MethodChannel.MethodCallH
                 "ensureLegacyPermission" -> ensureLegacyPermission(result)
                 "exists" -> result.success(exists(call.locator(), call.fileName()))
                 "partialLength" -> result.success(partialLength(call.locator(), call.fileName()))
+                "segmentLength" -> result.success(segmentLength(call))
+                "openSegment" -> result.success(openSegment(call))
+                "stitchSegments" -> stitchSegmentsAsync(call, result)
+                "commitPartial" -> {
+                    commitPartial(call.locator(), call.fileName())
+                    result.success(null)
+                }
                 "deleteFile" -> {
                     deleteNamed(call.locator(), call.fileName())
                     result.success(null)
@@ -310,7 +321,15 @@ class PlatformBridge(private val activity: Activity) : MethodChannel.MethodCallH
             ?: throw IllegalStateException("session is missing")
         val bytes = call.argument<ByteArray>("bytes") ?: return
         try {
-            session.stream.write(bytes)
+            val channel = session.channel
+            if (channel != null) {
+                val buffer = ByteBuffer.wrap(bytes)
+                while (buffer.hasRemaining()) {
+                    channel.write(buffer)
+                }
+            } else {
+                session.stream?.write(bytes)
+            }
         } catch (error: java.io.IOException) {
             val message = error.message?.lowercase() ?: ""
             if (message.contains("enospc") || message.contains("no space")) {
@@ -322,16 +341,39 @@ class PlatformBridge(private val activity: Activity) : MethodChannel.MethodCallH
 
     private fun closeWriter(sessionId: String?) {
         val session = sessions[sessionId] ?: return
-        session.stream.flush()
-        session.stream.close()
+        closeQuietly(session)
+    }
+
+    private fun closeQuietly(session: Session) {
+        if (session.closed) return
+        try {
+            session.channel?.force(true)
+        } catch (_: Exception) {
+        }
+        try {
+            session.stream?.flush()
+            session.stream?.close()
+        } catch (_: Exception) {
+        }
+        try {
+            if (session.randomAccess != null) {
+                session.randomAccess.close()
+            } else {
+                session.channel?.close()
+            }
+        } catch (_: Exception) {
+        }
+        try {
+            session.descriptor?.close()
+        } catch (_: Exception) {
+        }
         session.closed = true
     }
 
     private fun commit(sessionId: String?) {
         val session = sessions.remove(sessionId) ?: return
         if (!session.closed) {
-            session.stream.flush()
-            session.stream.close()
+            closeQuietly(session)
         }
         when {
             session.locator.startsWith("path:") -> {
@@ -354,16 +396,23 @@ class PlatformBridge(private val activity: Activity) : MethodChannel.MethodCallH
                 )
             }
         }
+        deletePrefixed(session.locator, "${session.fileName}.part.")
     }
 
     private fun discard(sessionId: String?, locator: String?, fileName: String?) {
         val session = if (sessionId == null) null else sessions.remove(sessionId)
-        if (session != null && !session.closed) {
-            session.stream.close()
-        }
         val targetLocator = session?.locator ?: locator ?: return
-        val targetName = session?.partName ?: fileName?.let { "$it.part" } ?: return
-        deleteNamed(targetLocator, targetName)
+        val base = session?.fileName ?: fileName ?: return
+        val owned = sessions.entries.filter { entry ->
+            entry.value.locator == targetLocator && entry.value.fileName == base
+        }
+        for (entry in owned) {
+            sessions.remove(entry.key)
+            closeQuietly(entry.value)
+        }
+        if (session != null) closeQuietly(session)
+        deleteNamed(targetLocator, "$base.part")
+        deletePrefixed(targetLocator, "$base.part.")
     }
 
     private fun exists(locator: String, name: String): Boolean {
@@ -377,7 +426,15 @@ class PlatformBridge(private val activity: Activity) : MethodChannel.MethodCallH
     }
 
     private fun partialLength(locator: String, fileName: String): Long {
-        val partName = "$fileName.part"
+        return namedLength(locator, "$fileName.part")
+    }
+
+    private fun segmentLength(call: MethodCall): Long {
+        val index = call.argument<Int>("index") ?: 0
+        return namedLength(call.locator(), "${call.fileName()}.part.$index")
+    }
+
+    private fun namedLength(locator: String, partName: String): Long {
         return when {
             locator.startsWith("path:") -> {
                 val file = File(locator.removePrefix("path:"), partName)
@@ -513,6 +570,257 @@ class PlatformBridge(private val activity: Activity) : MethodChannel.MethodCallH
             ?: "application/octet-stream"
     }
 
+    private fun openSegment(call: MethodCall): String {
+        val locator = call.locator()
+        val fileName = call.fileName()
+        val index = call.argument<Int>("index") ?: 0
+        val truncateTo = call.longArg("truncateTo")
+        val partName = "$fileName.part.$index"
+        val session = if (locator.startsWith("path:")) {
+            pathSeekable(locator, fileName, partName, truncateTo)
+        } else {
+            uriSeekable(locator, fileName, partName, truncateTo)
+        }
+        sessions[session.id] = session
+        return session.id
+    }
+
+    private fun pathSeekable(
+        locator: String,
+        fileName: String,
+        partName: String,
+        truncateTo: Long,
+    ): Session {
+        val dir = File(locator.removePrefix("path:"))
+        dir.mkdirs()
+        val file = File(dir, partName)
+        val random = RandomAccessFile(file, "rw")
+        val keep = truncateTo.coerceAtLeast(0).coerceAtMost(random.length())
+        random.setLength(keep)
+        random.seek(keep)
+        return Session(
+            UUID.randomUUID().toString(),
+            locator,
+            fileName,
+            partName,
+            null,
+            null,
+            file,
+            random.channel,
+            null,
+            random,
+        )
+    }
+
+    private fun uriSeekable(
+        locator: String,
+        fileName: String,
+        partName: String,
+        truncateTo: Long,
+    ): Session {
+        val uri = when {
+            locator.startsWith("mediastore:") -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    throw IllegalStateException("mediastore needs api 29")
+                }
+                val relative = relativePath(locator.removePrefix("mediastore:"))
+                findMedia(partName, relative) ?: insertMedia(partName, relative)
+            }
+            locator.startsWith("saf:") -> {
+                val dir = DocumentFile.fromTreeUri(activity, Uri.parse(locator.removePrefix("saf:")))
+                    ?: throw IllegalStateException("folder is missing")
+                val document = dir.findFile(partName)
+                    ?: dir.createFile("application/octet-stream", partName)
+                    ?: throw IllegalStateException("segment file was not created")
+                document.uri
+            }
+            else -> throw IllegalStateException("locator is missing")
+        }
+        val descriptor = activity.contentResolver.openFileDescriptor(uri, "rw")
+            ?: throw IllegalStateException("segment file was not opened")
+        val channel = FileOutputStream(descriptor.fileDescriptor).channel
+        val size = channel.size().coerceAtLeast(0)
+        val keep = truncateTo.coerceAtLeast(0).coerceAtMost(size)
+        if (size != keep) channel.truncate(keep)
+        channel.position(keep)
+        return Session(
+            UUID.randomUUID().toString(),
+            locator,
+            fileName,
+            partName,
+            null,
+            uri,
+            null,
+            channel,
+            descriptor,
+            null,
+        )
+    }
+
+    private fun stitchSegmentsAsync(call: MethodCall, result: MethodChannel.Result) {
+        val locator = call.locator()
+        val fileName = call.fileName()
+        val count = call.argument<Int>("count") ?: 0
+        Thread {
+            try {
+                stitchSegments(locator, fileName, count)
+                activity.runOnUiThread { result.success(null) }
+            } catch (error: Exception) {
+                activity.runOnUiThread { result.error("IO", error.message, null) }
+            }
+        }.start()
+    }
+
+    private fun stitchSegments(locator: String, fileName: String, count: Int) {
+        val output = openOutput(locator, "$fileName.part")
+        output.use { out ->
+            for (index in 0 until count) {
+                val input = openInput(locator, "$fileName.part.$index")
+                    ?: throw IllegalStateException("segment is missing")
+                input.use { it.copyTo(out) }
+            }
+        }
+    }
+
+    private fun openInput(locator: String, name: String): java.io.InputStream? {
+        return when {
+            locator.startsWith("path:") -> {
+                val file = File(locator.removePrefix("path:"), name)
+                if (!file.exists()) null else file.inputStream()
+            }
+            locator.startsWith("mediastore:") -> {
+                val uri = findMedia(name, relativePath(locator.removePrefix("mediastore:"))) ?: return null
+                activity.contentResolver.openInputStream(uri)
+            }
+            locator.startsWith("saf:") -> {
+                val uri = safDir(locator)?.findFile(name)?.uri ?: return null
+                activity.contentResolver.openInputStream(uri)
+            }
+            else -> null
+        }
+    }
+
+    private fun openOutput(locator: String, name: String): OutputStream {
+        return when {
+            locator.startsWith("path:") -> {
+                val dir = File(locator.removePrefix("path:"))
+                dir.mkdirs()
+                FileOutputStream(File(dir, name), false)
+            }
+            locator.startsWith("mediastore:") -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                    throw IllegalStateException("mediastore needs api 29")
+                }
+                val relative = relativePath(locator.removePrefix("mediastore:"))
+                deleteNamed(locator, name)
+                val uri = insertMedia(name, relative)
+                activity.contentResolver.openOutputStream(uri, "w")
+                    ?: throw IllegalStateException("output stream is missing")
+            }
+            locator.startsWith("saf:") -> {
+                val dir = safDir(locator) ?: throw IllegalStateException("folder is missing")
+                dir.findFile(name)?.delete()
+                val document = dir.createFile("application/octet-stream", name)
+                    ?: throw IllegalStateException("partial file was not created")
+                activity.contentResolver.openOutputStream(document.uri, "w")
+                    ?: throw IllegalStateException("output stream is missing")
+            }
+            else -> throw IllegalStateException("locator is missing")
+        }
+    }
+
+    private fun commitPartial(locator: String, fileName: String) {
+        val partName = "$fileName.part"
+        when {
+            locator.startsWith("path:") -> {
+                val dir = File(locator.removePrefix("path:"))
+                val part = File(dir, partName)
+                val target = File(dir, fileName)
+                if (!part.exists()) throw IllegalStateException("partial file is missing")
+                if (target.exists()) target.delete()
+                if (!part.renameTo(target)) {
+                    part.copyTo(target, overwrite = true)
+                    part.delete()
+                }
+            }
+            locator.startsWith("mediastore:") -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+                val relative = relativePath(locator.removePrefix("mediastore:"))
+                val uri = findMedia(partName, relative)
+                    ?: throw IllegalStateException("partial file is missing")
+                findMedia(fileName, relative)?.let { activity.contentResolver.delete(it, null, null) }
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.IS_PENDING, 0)
+                }
+                activity.contentResolver.update(uri, values, null, null)
+            }
+            locator.startsWith("saf:") -> {
+                val dir = safDir(locator) ?: throw IllegalStateException("folder is missing")
+                val part = dir.findFile(partName) ?: throw IllegalStateException("partial file is missing")
+                dir.findFile(fileName)?.delete()
+                DocumentsContract.renameDocument(activity.contentResolver, part.uri, fileName)
+            }
+        }
+        deletePrefixed(locator, "$fileName.part.")
+    }
+
+    private fun deletePrefixed(locator: String, prefix: String) {
+        when {
+            locator.startsWith("path:") -> {
+                File(locator.removePrefix("path:")).listFiles()?.forEach { file ->
+                    if (file.name.startsWith(prefix)) file.delete()
+                }
+            }
+            locator.startsWith("mediastore:") -> {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+                val relative = relativePath(locator.removePrefix("mediastore:"))
+                val projection = arrayOf(
+                    MediaStore.Downloads._ID,
+                    MediaStore.Downloads.DISPLAY_NAME,
+                )
+                val selection = "${MediaStore.Downloads.RELATIVE_PATH}=?"
+                val uri = mediaCollection().buildUpon().appendQueryParameter("includePending", "1").build()
+                val ids = mutableListOf<Long>()
+                activity.contentResolver.query(
+                    uri,
+                    projection,
+                    selection,
+                    arrayOf(relative),
+                    null,
+                )?.use { cursor ->
+                    val idIndex = cursor.getColumnIndexOrThrow(MediaStore.Downloads._ID)
+                    val nameIndex = cursor.getColumnIndexOrThrow(MediaStore.Downloads.DISPLAY_NAME)
+                    while (cursor.moveToNext()) {
+                        val name = cursor.getString(nameIndex) ?: continue
+                        if (name.startsWith(prefix)) ids.add(cursor.getLong(idIndex))
+                    }
+                }
+                for (id in ids) {
+                    activity.contentResolver.delete(
+                        ContentUris.withAppendedId(mediaCollection(), id),
+                        null,
+                        null,
+                    )
+                }
+            }
+            locator.startsWith("saf:") -> {
+                safDir(locator)?.listFiles()?.forEach { document ->
+                    if (document.name?.startsWith(prefix) == true) document.delete()
+                }
+            }
+        }
+    }
+
+    private fun MethodCall.longArg(name: String): Long {
+        return when (val value = argument<Any>(name)) {
+            is Int -> value.toLong()
+            is Long -> value
+            is Number -> value.toLong()
+            else -> 0L
+        }
+    }
+
     private fun MethodCall.locator(): String = argument<String>("locator") ?: ""
 
     private fun MethodCall.fileName(): String = argument<String>("fileName") ?: "download"
@@ -535,9 +843,12 @@ class Session(
     val locator: String,
     val fileName: String,
     val partName: String,
-    val stream: OutputStream,
+    val stream: OutputStream?,
     val uri: Uri?,
     val file: File?,
+    val channel: FileChannel? = null,
+    val descriptor: ParcelFileDescriptor? = null,
+    val randomAccess: RandomAccessFile? = null,
 ) {
     var closed: Boolean = false
 }

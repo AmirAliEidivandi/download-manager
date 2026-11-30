@@ -74,9 +74,31 @@ class SettingsPage extends StatelessWidget {
                   children: [
                     for (var value = 1; value <= 5; value++)
                       _ConcurrencyChoice(
+                        key: ValueKey('concurrent-$value'),
                         value: value,
                         selected: controller.settings.maxConcurrent == value,
                         onSelected: () => controller.setMaxConcurrent(value),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpace.s24),
+                Text(
+                  Fa.connectionsPerFile,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: AppSpace.s12),
+                Wrap(
+                  spacing: AppSpace.s8,
+                  runSpacing: AppSpace.s8,
+                  children: [
+                    for (var value = 1; value <= 8; value++)
+                      _ConcurrencyChoice(
+                        key: ValueKey('connections-$value'),
+                        value: value,
+                        selected:
+                            controller.settings.connectionsPerFile == value,
+                        onSelected: () =>
+                            controller.setConnectionsPerFile(value),
                       ),
                   ],
                 ),
@@ -91,6 +113,7 @@ class SettingsPage extends StatelessWidget {
 
 class _ConcurrencyChoice extends StatelessWidget {
   const _ConcurrencyChoice({
+    super.key,
     required this.value,
     required this.selected,
     required this.onSelected,
