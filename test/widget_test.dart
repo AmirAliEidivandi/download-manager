@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:download_manager/app.dart';
 import 'package:download_manager/data/database.dart';
 import 'package:download_manager/data/repositories.dart';
 import 'package:download_manager/domain/app_settings.dart';
+import 'package:download_manager/domain/bandwidth_limiter.dart';
 import 'package:download_manager/domain/byte_format.dart';
+import 'package:download_manager/domain/download_segment.dart';
 import 'package:download_manager/domain/download_status.dart';
 import 'package:download_manager/domain/download_task.dart';
 import 'package:download_manager/download_controller.dart';
 import 'package:download_manager/engine/download_destination.dart';
+import 'package:download_manager/engine/http_download_engine.dart';
 import 'package:download_manager/platform/storage_gateway.dart';
 import 'package:download_manager/ui/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,6 +116,145 @@ void main() {
 
     await database.close();
   });
+
+  testWidgets('language, speed limit, category filter, and queue order', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final database = AppDatabase.memory();
+    final tasks = TaskRepository(database);
+    final settings = SettingsRepository(database);
+    await settings.save(
+      const AppSettings(maxConcurrent: 1, saveLocator: null, saveLabel: null),
+    );
+    Future<void> queued(String id, String name, DateTime created, int order) {
+      return tasks.upsert(
+        DownloadTask(
+          id: id,
+          url: 'https://example.com/$name',
+          fileName: name,
+          directory: 'path:C:/Downloads',
+          status: DownloadStatus.queued,
+          bytesReceived: 0,
+          totalBytes: 10,
+          etag: null,
+          lastModified: null,
+          resumable: false,
+          errorMessage: null,
+          createdAt: created,
+          updatedAt: created,
+          queueOrder: order,
+        ),
+      );
+    }
+
+    await queued('active', 'a.bin', DateTime.utc(2026, 11, 27), 0);
+    await queued('queued-a', 'b.bin', DateTime.utc(2026, 11, 28), 1);
+    await queued('queued-b', 'c.bin', DateTime.utc(2026, 11, 29), 2);
+    final engine = _IdleEngine();
+    final controller = DownloadController(
+      tasks: tasks,
+      settingsRepository: settings,
+      storage: _FakeStorage(),
+      engine: engine,
+    );
+    await controller.init();
+    await tester.pumpWidget(DownloadApp(controller: controller));
+    await tester.pump();
+
+    expect(
+      tester.getTopLeft(find.text('b.bin')).dy,
+      lessThan(tester.getTopLeft(find.text('c.bin')).dy),
+    );
+    await controller.reorderQueued(['queued-b', 'queued-a']);
+    await tester.pump();
+    expect(
+      tester.getTopLeft(find.text('c.bin')).dy,
+      lessThan(tester.getTopLeft(find.text('b.bin')).dy),
+    );
+
+    await controller.addCategory('ویدیو');
+    await tester.pump();
+    expect(find.text('ویدیو'), findsWidgets);
+    await tester.tap(find.text('ویدیو').first);
+    await tester.pump();
+    expect(find.text('a.bin'), findsNothing);
+    expect(find.text(Fa.filterEmpty), findsOneWidget);
+
+    await tester.tap(find.byTooltip(Fa.settings));
+    await tester.pumpAndSettle();
+    expect(find.text(Fa.speedLimit), findsOneWidget);
+    expect(find.text(Fa.language), findsOneWidget);
+    expect(find.text(Fa.categories), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '128');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(controller.settings.speedLimitKbps, 128);
+
+    await tester.tap(find.byKey(const ValueKey('language-en')));
+    await tester.pumpAndSettle();
+    expect(controller.settings.language, AppLanguage.en);
+    expect(find.text('Speed limit'), findsOneWidget);
+    expect(find.text('Categories'), findsOneWidget);
+    expect(
+      tester
+          .widget<Directionality>(find.byType(Directionality).first)
+          .textDirection,
+      TextDirection.ltr,
+    );
+    expect(find.text('4'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    engine.release();
+    await tester.pump();
+    await database.close();
+  });
+}
+
+class _IdleEngine extends HttpDownloadEngine {
+  final List<Completer<void>> _gates = [];
+
+  void release() {
+    for (final gate in _gates) {
+      if (!gate.isCompleted) gate.complete();
+    }
+  }
+
+  @override
+  Future<EngineResult> download({
+    required Uri url,
+    required Future<int> Function() partialLength,
+    required Future<DownloadDestination> Function(
+      DownloadHeaders headers, {
+      required bool append,
+    })
+    openDestination,
+    String? etag,
+    String? lastModified,
+    bool Function()? shouldStop,
+    void Function(TransferProgress progress)? onProgress,
+    int connections = 1,
+    List<DownloadSegment> savedSegments = const [],
+    Future<void> Function(List<DownloadSegment> segments)? onSegments,
+    BandwidthLimiter? limiter,
+  }) async {
+    final gate = Completer<void>();
+    _gates.add(gate);
+    await gate.future;
+    return const EngineResult(
+      completed: false,
+      stopped: true,
+      errorMessage: null,
+      bytesReceived: 0,
+      totalBytes: null,
+      etag: null,
+      lastModified: null,
+      resumable: false,
+    );
+  }
 }
 
 class _FakeStorage extends StorageGateway {

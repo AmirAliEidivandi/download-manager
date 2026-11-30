@@ -2,10 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain/add_candidates.dart';
-import '../../domain/byte_format.dart';
+import '../../domain/category.dart';
 import '../../domain/url_parser.dart';
 import '../../download_controller.dart';
-import '../strings.dart';
 import '../theme.dart';
 import 'app_scaffold.dart';
 
@@ -49,6 +48,15 @@ class _AddSheetState extends State<AddSheet> {
   final _field = TextEditingController();
   String? _error;
   var _busy = false;
+  late String _categoryId = _initialCategory();
+
+  String _initialCategory() {
+    for (final category in widget.controller.categories) {
+      if (category.id == defaultCategoryId) return category.id;
+    }
+    if (widget.controller.categories.isEmpty) return defaultCategoryId;
+    return widget.controller.categories.first.id;
+  }
 
   @override
   void dispose() {
@@ -74,8 +82,9 @@ class _AddSheetState extends State<AddSheet> {
   Future<void> _submit() async {
     final typed = _field.text.trim();
     final fromField = _fieldUrls();
+    final copy = widget.controller.copy;
     if (typed.isNotEmpty && fromField.isEmpty) {
-      setState(() => _error = Fa.invalidLink);
+      setState(() => _error = copy.invalidLink);
       return;
     }
     final chosen = <String>[
@@ -84,20 +93,21 @@ class _AddSheetState extends State<AddSheet> {
     ];
     for (final url in fromField) {
       if (urlIsBlocked(url, widget.controller.tasks)) {
-        setState(() => _error = Fa.alreadyQueued);
+        setState(() => _error = copy.alreadyQueued);
         return;
       }
       if (!chosen.contains(url)) chosen.add(url);
     }
     if (chosen.isEmpty) return;
     setState(() => _busy = true);
-    await widget.controller.addUrls(chosen);
+    await widget.controller.addUrls(chosen, categoryId: _categoryId);
     if (!mounted) return;
     Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
+    final copy = widget.controller.copy;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final gutter = pageGutter(context);
     return Padding(
@@ -111,14 +121,29 @@ class _AddSheetState extends State<AddSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(Fa.add, style: Theme.of(context).textTheme.titleMedium),
+          Text(copy.add, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: AppSpace.s12),
+          Text(copy.category, style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: AppSpace.s8),
+          Wrap(
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.s8,
+            children: [
+              for (final category in widget.controller.categories)
+                _CategoryChoice(
+                  label: category.name,
+                  selected: category.id == _categoryId,
+                  onSelected: () => setState(() => _categoryId = category.id),
+                ),
+            ],
+          ),
           const SizedBox(height: AppSpace.s12),
           if (widget.model.nothingFound)
-            const Padding(
-              padding: EdgeInsets.only(bottom: AppSpace.s12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.s12),
               child: Text(
-                Fa.noLink,
-                style: TextStyle(
+                copy.noLink,
+                style: const TextStyle(
                   fontSize: 14,
                   height: 1.5,
                   color: AppColors.meta,
@@ -149,15 +174,13 @@ class _AddSheetState extends State<AddSheet> {
                         style: TextStyle(
                           fontSize: 14,
                           height: 1.4,
-                          color: link.blocked
-                              ? AppColors.meta
-                              : AppColors.ink,
+                          color: link.blocked ? AppColors.meta : AppColors.ink,
                         ),
                       ),
                       subtitle: link.blocked
-                          ? const Text(
-                              Fa.alreadyQueued,
-                              style: TextStyle(
+                          ? Text(
+                              copy.alreadyQueued,
+                              style: const TextStyle(
                                 fontSize: 12,
                                 height: 1.4,
                                 color: AppColors.meta,
@@ -176,8 +199,8 @@ class _AddSheetState extends State<AddSheet> {
             keyboardType: TextInputType.url,
             onChanged: (_) => setState(() => _error = null),
             decoration: InputDecoration(
-              labelText: Fa.linkLabel,
-              hintText: Fa.linkHint,
+              labelText: copy.linkLabel,
+              hintText: copy.linkHint,
               errorText: _error,
             ),
           ),
@@ -190,11 +213,32 @@ class _AddSheetState extends State<AddSheet> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : Text('${Fa.add} (${toPersianDigits('$_count')})'),
+                : Text('${copy.add} (${copy.digits('$_count')})'),
           ),
         ],
       ),
     );
+  }
+}
+
+class _CategoryChoice extends StatelessWidget {
+  const _CategoryChoice({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Text(label);
+    final button = selected
+        ? FilledButton(onPressed: onSelected, child: child)
+        : OutlinedButton(onPressed: onSelected, child: child);
+    return Semantics(selected: selected, child: button);
   }
 }
 

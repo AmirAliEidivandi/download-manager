@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../domain/byte_format.dart';
 import '../../domain/download_status.dart';
 import '../../domain/download_task.dart';
 import '../../download_controller.dart';
@@ -16,6 +15,7 @@ class DownloadRow extends StatelessWidget {
     required this.onOpen,
     required this.onShow,
     required this.onDelete,
+    this.reorderIndex,
   });
 
   final DownloadTask task;
@@ -23,13 +23,16 @@ class DownloadRow extends StatelessWidget {
   final VoidCallback onOpen;
   final VoidCallback onShow;
   final VoidCallback onDelete;
+  final int? reorderIndex;
 
   @override
   Widget build(BuildContext context) {
+    final copy = controller.copy;
     final speed = controller.speedLabel(task.id);
     final gutter = pageGutter(context);
-    final percent = percentLabel(task);
+    final percent = percentLabel(task, copy);
     final tone = statusColor(task.status);
+    final reorderIndex = this.reorderIndex;
     return DecoratedBox(
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.hairline)),
@@ -47,6 +50,19 @@ class DownloadRow extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (reorderIndex != null) ...[
+                  ReorderableDragStartListener(
+                    index: reorderIndex,
+                    child: Tooltip(
+                      message: copy.reorder,
+                      child: const Icon(
+                        Icons.drag_handle,
+                        color: AppColors.meta,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.s8),
+                ],
                 Expanded(
                   child: Text(
                     task.fileName,
@@ -77,7 +93,7 @@ class DownloadRow extends StatelessWidget {
             ),
             const SizedBox(height: AppSpace.s4),
             Text(
-              statusLabel(task.status),
+              copy.statusText(task.status),
               style: TextStyle(
                 fontSize: 14,
                 height: 1.4,
@@ -88,7 +104,7 @@ class DownloadRow extends StatelessWidget {
             if (task.errorMessage != null) ...[
               const SizedBox(height: AppSpace.s4),
               Text(
-                task.errorMessage!,
+                copy.errorText(task.errorMessage),
                 style: const TextStyle(
                   fontSize: 12,
                   height: 1.45,
@@ -122,40 +138,80 @@ class DownloadRow extends StatelessWidget {
                   ),
               ],
             ),
-            Wrap(spacing: AppSpace.s8, children: _actions()),
+            Wrap(spacing: AppSpace.s8, children: _actions(context)),
           ],
         ),
       ),
     );
   }
 
-  List<Widget> _actions() {
+  List<Widget> _actions(BuildContext context) {
+    final copy = controller.copy;
+    final category = _action(
+      controller.categoryName(task.categoryId),
+      () => _pickCategory(context, copy),
+    );
     switch (task.status) {
       case DownloadStatus.downloading:
         return [
-          _action(Fa.pause, () => controller.pause(task.id)),
-          _action(Fa.cancel, () => controller.cancel(task.id), danger: true),
+          _action(copy.pause, () => controller.pause(task.id)),
+          _action(copy.cancel, () => controller.cancel(task.id), danger: true),
+          category,
         ];
       case DownloadStatus.queued:
       case DownloadStatus.paused:
         return [
-          _action(Fa.resume, () => controller.resume(task.id)),
-          _action(Fa.cancel, () => controller.cancel(task.id), danger: true),
+          _action(copy.resume, () => controller.resume(task.id)),
+          _action(copy.cancel, () => controller.cancel(task.id), danger: true),
+          category,
         ];
       case DownloadStatus.failed:
         return [
-          _action(Fa.retry, () => controller.retry(task.id)),
-          _action(Fa.cancel, () => controller.cancel(task.id), danger: true),
+          _action(copy.retry, () => controller.retry(task.id)),
+          _action(copy.cancel, () => controller.cancel(task.id), danger: true),
+          category,
         ];
       case DownloadStatus.completed:
         return [
-          _action(Fa.openFile, onOpen),
-          _action(Fa.showInFolder, onShow),
-          _action(Fa.delete, onDelete, danger: true),
+          _action(copy.openFile, onOpen),
+          _action(copy.showInFolder, onShow),
+          _action(copy.delete, onDelete, danger: true),
+          category,
         ];
       case DownloadStatus.canceled:
         return const [];
     }
+  }
+
+  Future<void> _pickCategory(BuildContext context, AppCopy copy) async {
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text(copy.category),
+          content: Wrap(
+            spacing: AppSpace.s8,
+            runSpacing: AppSpace.s8,
+            children: [
+              for (final category in controller.categories)
+                _CategoryChoice(
+                  label: category.name,
+                  selected: category.id == task.categoryId,
+                  onSelected: () => Navigator.pop(context, category.id),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(copy.dismiss),
+            ),
+          ],
+        );
+      },
+    );
+    if (selected == null) return;
+    await controller.setTaskCategory(task.id, selected);
   }
 
   Widget _action(String label, VoidCallback onPressed, {bool danger = false}) {
@@ -171,14 +227,33 @@ class DownloadRow extends StatelessWidget {
   }
 }
 
-String? percentLabel(DownloadTask task) {
-  if (task.status == DownloadStatus.completed) {
-    return '${toPersianDigits('100')}٪';
+class _CategoryChoice extends StatelessWidget {
+  const _CategoryChoice({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = Text(label);
+    final button = selected
+        ? FilledButton(onPressed: onSelected, child: child)
+        : OutlinedButton(onPressed: onSelected, child: child);
+    return Semantics(selected: selected, child: button);
   }
+}
+
+String? percentLabel(DownloadTask task, AppCopy copy) {
+  if (task.status == DownloadStatus.completed) return copy.percent(100);
   final total = task.totalBytes;
   if (total == null || total <= 0) return null;
   final pct = ((task.bytesReceived / total) * 100).round().clamp(0, 100);
-  return '${toPersianDigits('$pct')}٪';
+  return copy.percent(pct);
 }
 
 double? transferValue(DownloadTask task) {

@@ -1,3 +1,4 @@
+import 'category.dart';
 import 'download_segment.dart';
 import 'download_status.dart';
 
@@ -17,6 +18,8 @@ class DownloadTask {
     required this.createdAt,
     required this.updatedAt,
     this.segments = const [],
+    this.categoryId = defaultCategoryId,
+    this.queueOrder = 0,
   });
 
   final String id;
@@ -33,6 +36,8 @@ class DownloadTask {
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<DownloadSegment> segments;
+  final String categoryId;
+  final int queueOrder;
 
   static const _unset = Object();
 
@@ -51,6 +56,8 @@ class DownloadTask {
     DateTime? createdAt,
     DateTime? updatedAt,
     List<DownloadSegment>? segments,
+    String? categoryId,
+    int? queueOrder,
   }) {
     return DownloadTask(
       id: id ?? this.id,
@@ -71,6 +78,8 @@ class DownloadTask {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       segments: segments ?? this.segments,
+      categoryId: categoryId ?? this.categoryId,
+      queueOrder: queueOrder ?? this.queueOrder,
     );
   }
 }

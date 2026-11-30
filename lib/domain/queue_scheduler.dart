@@ -169,11 +169,7 @@ class QueueScheduler {
     }
     final queued =
         tasks.where((task) => task.status == DownloadStatus.queued).toList()
-          ..sort((a, b) {
-            final byTime = a.createdAt.compareTo(b.createdAt);
-            if (byTime != 0) return byTime;
-            return a.id.compareTo(b.id);
-          });
+          ..sort(compareQueue);
     final starting = queued.take(slots).map((task) => task.id).toList();
     final startIds = starting.toSet();
     final updated = [
@@ -189,4 +185,84 @@ class QueueScheduler {
     ];
     return QueuePlan(tasks: updated, toStart: starting, toStop: toStop);
   }
+}
+
+int compareQueue(DownloadTask a, DownloadTask b) {
+  final byOrder = a.queueOrder.compareTo(b.queueOrder);
+  if (byOrder != 0) return byOrder;
+  final byTime = a.createdAt.compareTo(b.createdAt);
+  if (byTime != 0) return byTime;
+  return a.id.compareTo(b.id);
+}
+
+List<DownloadTask> arrangeVisible(List<DownloadTask> tasks) {
+  final skeleton = [...tasks]
+    ..sort((a, b) {
+      final byTime = b.createdAt.compareTo(a.createdAt);
+      if (byTime != 0) return byTime;
+      return a.id.compareTo(b.id);
+    });
+  final queued =
+      skeleton.where((task) => task.status == DownloadStatus.queued).toList()
+        ..sort(compareQueue);
+  var index = 0;
+  return [
+    for (final task in skeleton)
+      if (task.status == DownloadStatus.queued) queued[index++] else task,
+  ];
+}
+
+List<String>? queuedOrderAfterDrag({
+  required List<DownloadTask> visible,
+  required int oldIndex,
+  required int newIndex,
+}) {
+  if (oldIndex < 0 || oldIndex >= visible.length) return null;
+  final moving = visible[oldIndex];
+  if (moving.status != DownloadStatus.queued) return null;
+  var target = newIndex;
+  final without = [...visible]..removeAt(oldIndex);
+  if (target < 0) target = 0;
+  if (target > without.length) target = without.length;
+  var rank = 0;
+  for (var index = 0; index < target; index++) {
+    if (without[index].status == DownloadStatus.queued) rank++;
+  }
+  final ids = [
+    for (final task in without)
+      if (task.status == DownloadStatus.queued) task.id,
+  ];
+  if (rank > ids.length) rank = ids.length;
+  ids.insert(rank, moving.id);
+  return ids;
+}
+
+List<DownloadTask> reorderQueuedTasks(
+  List<DownloadTask> tasks,
+  List<String> visibleOrder,
+) {
+  final fifo =
+      tasks.where((task) => task.status == DownloadStatus.queued).toList()
+        ..sort(compareQueue);
+  final known = {for (final task in fifo) task.id};
+  final visible = <String>[];
+  for (final id in visibleOrder) {
+    if (known.contains(id) && !visible.contains(id)) visible.add(id);
+  }
+  final visibleSet = visible.toSet();
+  var next = 0;
+  final merged = <String>[
+    for (final task in fifo)
+      if (visibleSet.contains(task.id)) visible[next++] else task.id,
+  ];
+  final rank = {
+    for (var index = 0; index < merged.length; index++) merged[index]: index,
+  };
+  return [
+    for (final task in tasks)
+      if (rank.containsKey(task.id))
+        task.copyWith(queueOrder: rank[task.id]!)
+      else
+        task,
+  ];
 }
