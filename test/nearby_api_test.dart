@@ -5,6 +5,7 @@ import 'package:download_manager/data/database.dart';
 import 'package:download_manager/data/nearby_repository.dart';
 import 'package:download_manager/data/repositories.dart';
 import 'package:download_manager/domain/app_settings.dart';
+import 'package:download_manager/domain/bandwidth_limiter.dart';
 import 'package:download_manager/domain/download_segment.dart';
 import 'package:download_manager/domain/download_status.dart';
 import 'package:download_manager/download_controller.dart';
@@ -257,6 +258,9 @@ class _IdleEngine extends HttpDownloadEngine {
     int connections = 1,
     List<DownloadSegment> savedSegments = const [],
     Future<void> Function(List<DownloadSegment> segments)? onSegments,
+    BandwidthLimiter? limiter,
+    String? userAgent,
+    Map<String, String> extraHeaders = const {},
   }) async {
     return const EngineResult(
       completed: false,

@@ -1,11 +1,14 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 
 import '../../domain/add_candidates.dart';
 import '../../domain/category.dart';
-import '../../domain/url_parser.dart';
+import '../../domain/download_errors.dart';
+import '../../domain/source_links.dart';
 import '../../download_controller.dart';
 import '../../platform/clipboard_history.dart';
 import '../theme.dart';
@@ -17,7 +20,11 @@ Future<void> showAddSheet(
 ) async {
   final data = await Clipboard.getData(Clipboard.kTextPlain);
   if (!context.mounted) return;
-  final model = prepareClipboardAdd(data?.text, controller.tasks);
+  final model = prepareClipboardAdd(
+    data?.text,
+    controller.tasks,
+    torrents: controller.torrentEnabled,
+  );
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -68,6 +75,7 @@ class _AddSheetState extends State<AddSheet> {
   var _historyBusy = false;
   late bool _nothingFound = widget.model.nothingFound;
   late String _categoryId = _initialCategory();
+  XFile? _torrentFile;
 
   String _initialCategory() {
     for (final category in widget.controller.categories) {
@@ -88,14 +96,23 @@ class _AddSheetState extends State<AddSheet> {
     final extra = _fieldUrls().where(
       (url) => !_links.any((link) => link.url == url && link.selected),
     );
-    return selected.length + extra.length;
+    return selected.length + extra.length + (_torrentFile == null ? 0 : 1);
   }
 
   List<String> _fieldUrls() {
     final text = _field.text.trim();
     if (text.isEmpty) return const [];
-    if (isHttpUrl(text)) return [text];
-    return extractUrls(text);
+    return collectAddTargets(text, torrents: widget.controller.torrentEnabled);
+  }
+
+  Future<void> _pickTorrent() async {
+    const group = XTypeGroup(label: 'torrent', extensions: <String>['torrent']);
+    final file = await openFile(acceptedTypeGroups: <XTypeGroup>[group]);
+    if (!mounted || file == null) return;
+    setState(() {
+      _torrentFile = file;
+      _error = null;
+    });
   }
 
   void _applyModel(AddSheetModel model) {
@@ -142,6 +159,7 @@ class _AddSheetState extends State<AddSheet> {
           prepareClipboardAdd(
             snapshot.texts.join('\n'),
             widget.controller.tasks,
+            torrents: widget.controller.torrentEnabled,
           ),
         );
       });
@@ -159,7 +177,13 @@ class _AddSheetState extends State<AddSheet> {
     final fromField = _fieldUrls();
     final copy = widget.controller.copy;
     if (typed.isNotEmpty && fromField.isEmpty) {
-      setState(() => _error = copy.invalidLink);
+      final magnetOnly =
+          !widget.controller.torrentEnabled && infoHashOf(typed) != null;
+      setState(() {
+        _error = magnetOnly
+            ? copy.errorText(DownloadErrors.torrentUnsupported)
+            : copy.invalidLink;
+      });
       return;
     }
     final chosen = <String>[
@@ -168,14 +192,34 @@ class _AddSheetState extends State<AddSheet> {
     ];
     for (final url in fromField) {
       if (urlIsBlocked(url, widget.controller.tasks)) {
-        setState(() => _error = copy.alreadyQueued);
-        return;
+        if (_torrentFile == null) {
+          setState(() => _error = copy.alreadyQueued);
+          return;
+        }
+        continue;
       }
       if (!chosen.contains(url)) chosen.add(url);
     }
-    if (chosen.isEmpty) return;
+    if (chosen.isEmpty && _torrentFile == null) return;
     setState(() => _busy = true);
-    await widget.controller.addUrls(chosen, categoryId: _categoryId);
+    if (chosen.isNotEmpty) {
+      await widget.controller.addUrls(chosen, categoryId: _categoryId);
+    }
+    final torrent = _torrentFile;
+    if (torrent != null) {
+      final error = await widget.controller.addTorrentFile(
+        torrent.path,
+        categoryId: _categoryId,
+      );
+      if (!mounted) return;
+      if (error != null) {
+        setState(() {
+          _busy = false;
+          _error = copy.errorText(error);
+        });
+        return;
+      }
+    }
     if (!mounted) return;
     Navigator.of(context).pop();
   }
@@ -297,9 +341,38 @@ class _AddSheetState extends State<AddSheet> {
             decoration: InputDecoration(
               labelText: copy.linkLabel,
               hintText: copy.linkHint,
-              errorText: _error,
+              errorText: _error == null ? null : copy.errorText(_error),
             ),
           ),
+          if (widget.controller.torrentEnabled) ...[
+            const SizedBox(height: AppSpace.s8),
+            Row(
+              children: [
+                Flexible(
+                  child: TextButton(
+                    onPressed: _busy ? null : _pickTorrent,
+                    child: Text(
+                      _torrentFile == null
+                          ? copy.torrentFile
+                          : p.basename(_torrentFile!.path),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: _torrentFile == null
+                          ? null
+                          : TextDirection.ltr,
+                    ),
+                  ),
+                ),
+                if (_torrentFile != null)
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() => _torrentFile = null),
+                    child: Text(copy.dismiss),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpace.s16),
           FilledButton(
             onPressed: _busy || _count == 0 ? null : _submit,

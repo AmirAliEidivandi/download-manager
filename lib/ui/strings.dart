@@ -40,7 +40,7 @@ abstract final class Fa {
   static const paused = 'متوقف';
   static const completed = 'تمام‌شده';
   static const failed = 'ناموفق';
-  static const linkHint = 'https://';
+  static const linkHint = 'https:// یا magnet:';
   static const speedLimit = 'محدودیت سرعت';
   static const speedUnlimited = '۰ یعنی نامحدود';
   static const speedUnit = 'کیلوبایت بر ثانیه';
@@ -86,6 +86,7 @@ abstract final class Fa {
   static const listenFailed = 'شنیدن روی شبکه ممکن نشد';
   static const remoteEmpty = 'صف این دستگاه خالی است';
   static const refresh = 'تازه‌سازی';
+  static const torrentFile = 'فایل تورنت';
 }
 
 abstract final class En {
@@ -125,7 +126,8 @@ abstract final class En {
   static const paused = 'Paused';
   static const completed = 'Completed';
   static const failed = 'Failed';
-  static const linkHint = 'https://';
+  static const linkHint = 'https:// or magnet:';
+  static const torrentFile = 'Torrent file';
   static const speedLimit = 'Speed limit';
   static const speedUnlimited = '0 means unlimited';
   static const speedUnit = 'KB/s';
@@ -279,6 +281,7 @@ class AppCopy {
   String get listenFailed => isPersian ? Fa.listenFailed : En.listenFailed;
   String get remoteEmpty => isPersian ? Fa.remoteEmpty : En.remoteEmpty;
   String get refresh => isPersian ? Fa.refresh : En.refresh;
+  String get torrentFile => isPersian ? Fa.torrentFile : En.torrentFile;
 
   String digits(String value) => isPersian ? toPersianDigits(value) : value;
 
@@ -299,6 +302,14 @@ class AppCopy {
       DownloadErrors.diskFull => 'The disk is full',
       DownloadErrors.failed => 'The download failed',
       DownloadErrors.storagePermission => 'Storage permission was denied',
+      DownloadErrors.youtube => 'This video cannot be downloaded',
+      DownloadErrors.torrent => 'The torrent failed',
+      DownloadErrors.torrentFolder =>
+        'The save folder cannot be used for a torrent',
+      DownloadErrors.invalidTorrent => 'The torrent file is invalid',
+      DownloadErrors.torrentUnsupported =>
+        'Torrents are not available on Android',
+      Fa.alreadyQueued => alreadyQueued,
       _ => message,
     };
   }

@@ -173,6 +173,16 @@ class $DownloadTasksTable extends DownloadTasks
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('http'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -190,6 +200,7 @@ class $DownloadTasksTable extends DownloadTasks
     queueOrder,
     createdAt,
     updatedAt,
+    source,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -313,6 +324,12 @@ class $DownloadTasksTable extends DownloadTasks
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
     return context;
   }
 
@@ -382,6 +399,10 @@ class $DownloadTasksTable extends DownloadTasks
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
     );
   }
 
@@ -407,6 +428,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
   final int queueOrder;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final String source;
   const TaskRow({
     required this.id,
     required this.url,
@@ -423,6 +445,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     required this.queueOrder,
     required this.createdAt,
     required this.updatedAt,
+    required this.source,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -450,6 +473,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     map['queue_order'] = Variable<int>(queueOrder);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['source'] = Variable<String>(source);
     return map;
   }
 
@@ -476,6 +500,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       queueOrder: Value(queueOrder),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      source: Value(source),
     );
   }
 
@@ -500,6 +525,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       queueOrder: serializer.fromJson<int>(json['queueOrder']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      source: serializer.fromJson<String>(json['source']),
     );
   }
   @override
@@ -521,6 +547,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       'queueOrder': serializer.toJson<int>(queueOrder),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'source': serializer.toJson<String>(source),
     };
   }
 
@@ -540,6 +567,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     int? queueOrder,
     DateTime? createdAt,
     DateTime? updatedAt,
+    String? source,
   }) => TaskRow(
     id: id ?? this.id,
     url: url ?? this.url,
@@ -556,6 +584,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     queueOrder: queueOrder ?? this.queueOrder,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    source: source ?? this.source,
   );
   TaskRow copyWithCompanion(DownloadTasksCompanion data) {
     return TaskRow(
@@ -586,6 +615,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           : this.queueOrder,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      source: data.source.present ? data.source.value : this.source,
     );
   }
 
@@ -606,7 +636,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           ..write('categoryId: $categoryId, ')
           ..write('queueOrder: $queueOrder, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('source: $source')
           ..write(')'))
         .toString();
   }
@@ -628,6 +659,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     queueOrder,
     createdAt,
     updatedAt,
+    source,
   );
   @override
   bool operator ==(Object other) =>
@@ -647,7 +679,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           other.categoryId == this.categoryId &&
           other.queueOrder == this.queueOrder &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.source == this.source);
 }
 
 class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
@@ -666,6 +699,7 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
   final Value<int> queueOrder;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<String> source;
   final Value<int> rowid;
   const DownloadTasksCompanion({
     this.id = const Value.absent(),
@@ -683,6 +717,7 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
     this.queueOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.source = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DownloadTasksCompanion.insert({
@@ -701,6 +736,7 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
     this.queueOrder = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
+    this.source = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        url = Value(url),
@@ -725,6 +761,7 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
     Expression<int>? queueOrder,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<String>? source,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -743,6 +780,7 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
       if (queueOrder != null) 'queue_order': queueOrder,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (source != null) 'source': source,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -763,6 +801,7 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
     Value<int>? queueOrder,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
+    Value<String>? source,
     Value<int>? rowid,
   }) {
     return DownloadTasksCompanion(
@@ -781,6 +820,7 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
       queueOrder: queueOrder ?? this.queueOrder,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      source: source ?? this.source,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -833,6 +873,9 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -857,6 +900,7 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
           ..write('queueOrder: $queueOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('source: $source, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2891,6 +2935,7 @@ typedef $$DownloadTasksTableCreateCompanionBuilder =
       Value<int> queueOrder,
       required DateTime createdAt,
       required DateTime updatedAt,
+      Value<String> source,
       Value<int> rowid,
     });
 typedef $$DownloadTasksTableUpdateCompanionBuilder =
@@ -2910,6 +2955,7 @@ typedef $$DownloadTasksTableUpdateCompanionBuilder =
       Value<int> queueOrder,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
+      Value<String> source,
       Value<int> rowid,
     });
 
@@ -2994,6 +3040,11 @@ class $$DownloadTasksTableFilterComposer
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3081,6 +3132,11 @@ class $$DownloadTasksTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DownloadTasksTableAnnotationComposer
@@ -3148,6 +3204,9 @@ class $$DownloadTasksTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
 }
 
 class $$DownloadTasksTableTableManager
@@ -3196,6 +3255,7 @@ class $$DownloadTasksTableTableManager
                 Value<int> queueOrder = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<String> source = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DownloadTasksCompanion(
                 id: id,
@@ -3213,6 +3273,7 @@ class $$DownloadTasksTableTableManager
                 queueOrder: queueOrder,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                source: source,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3232,6 +3293,7 @@ class $$DownloadTasksTableTableManager
                 Value<int> queueOrder = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
+                Value<String> source = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DownloadTasksCompanion.insert(
                 id: id,
@@ -3249,6 +3311,7 @@ class $$DownloadTasksTableTableManager
                 queueOrder: queueOrder,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                source: source,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

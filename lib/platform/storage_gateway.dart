@@ -88,20 +88,22 @@ class FilesystemStorageGateway extends StorageGateway {
 
   @override
   Future<void> openFile(String locator, String name) async {
-    final path = _file(locator, name);
-    if (!await File(path).exists()) {
-      throw StateError('missing');
-    }
+    final path = await _existingPath(locator, name);
     openWindowsPath(path);
   }
 
   @override
   Future<void> showInFolder(String locator, String name) async {
-    final path = _file(locator, name);
-    if (!await File(path).exists()) {
-      throw StateError('missing');
-    }
+    final path = await _existingPath(locator, name);
     revealWindowsPath(path);
+  }
+
+  Future<String> _existingPath(String locator, String name) async {
+    final path = _file(locator, name);
+    if (await File(path).exists() || await Directory(path).exists()) {
+      return path;
+    }
+    throw StateError('missing');
   }
 
   @override

@@ -27,6 +27,7 @@ class DownloadTasks extends Table {
   IntColumn get queueOrder => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+  TextColumn get source => text().withDefault(const Constant('http'))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -110,7 +111,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -147,6 +148,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 5) {
         await migrator.createTable(nearbyIdentities);
         await migrator.createTable(pairedDevices);
+      }
+      if (from < 6) {
+        await migrator.addColumn(downloadTasks, downloadTasks.source);
       }
     },
   );

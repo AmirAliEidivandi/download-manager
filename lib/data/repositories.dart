@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../domain/app_settings.dart';
 import '../domain/category.dart';
 import '../domain/download_segment.dart';
+import '../domain/download_source.dart';
 import '../domain/download_status.dart';
 import '../domain/download_task.dart';
 import 'database.dart';
@@ -95,6 +96,7 @@ class TaskRepository {
       errorMessage: row.errorMessage,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
+      source: DownloadSource.parse(row.source),
       segments: segments,
       categoryId: row.categoryId,
       queueOrder: row.queueOrder,
@@ -118,6 +120,7 @@ class TaskRepository {
       queueOrder: Value(task.queueOrder),
       createdAt: task.createdAt,
       updatedAt: task.updatedAt,
+      source: Value(task.source.name),
     );
   }
 

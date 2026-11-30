@@ -386,6 +386,8 @@ class _IdleEngine extends HttpDownloadEngine {
     List<DownloadSegment> savedSegments = const [],
     Future<void> Function(List<DownloadSegment> segments)? onSegments,
     BandwidthLimiter? limiter,
+    String? userAgent,
+    Map<String, String> extraHeaders = const {},
   }) async {
     final gate = Completer<void>();
     _gates.add(gate);

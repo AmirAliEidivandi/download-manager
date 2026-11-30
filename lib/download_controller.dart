@@ -15,14 +15,18 @@ import 'domain/byte_format.dart';
 import 'domain/category.dart';
 import 'domain/download_errors.dart';
 import 'domain/download_segment.dart';
+import 'domain/download_source.dart';
 import 'domain/download_status.dart';
 import 'domain/download_task.dart';
 import 'domain/filename.dart';
 import 'domain/queue_scheduler.dart';
+import 'domain/source_links.dart';
 import 'domain/speed_estimator.dart';
 import 'domain/url_parser.dart';
 import 'engine/download_destination.dart';
 import 'engine/http_download_engine.dart';
+import 'engine/torrent_downloader.dart';
+import 'engine/youtube_resolver.dart';
 import 'platform/browser_bridge.dart';
 import 'platform/storage_gateway.dart';
 import 'ui/strings.dart';
@@ -43,12 +47,18 @@ class DownloadController extends ChangeNotifier {
     QueueScheduler? scheduler,
     Uuid? uuid,
     bool listenForBrowser = false,
+    YoutubeResolver? youtube,
+    TorrentDownloader? torrents,
+    bool? torrentEnabled,
   }) : _tasks = tasks,
        _settingsRepository = settingsRepository,
        _storage = storage,
        _engine = engine ?? HttpDownloadEngine(),
        _scheduler = scheduler ?? QueueScheduler(),
-       _uuid = uuid ?? const Uuid() {
+       _uuid = uuid ?? const Uuid(),
+       _youtube = youtube ?? ExplodeYoutubeResolver(),
+       _torrents = torrents,
+       torrentEnabled = torrentEnabled ?? torrents != null {
     if (listenForBrowser) {
       _bridge = BrowserBridge(onUrl: addUrls);
     }
@@ -61,6 +71,9 @@ class DownloadController extends ChangeNotifier {
   final QueueScheduler _scheduler;
   final Uuid _uuid;
   BrowserBridge? _bridge;
+  final YoutubeResolver _youtube;
+  final TorrentDownloader? _torrents;
+  final bool torrentEnabled;
   final SpeedEstimator _speed = SpeedEstimator();
   final BandwidthLimiter bandwidth = BandwidthLimiter();
   final Map<String, _Job> _jobs = {};
@@ -143,12 +156,27 @@ class DownloadController extends ChangeNotifier {
     final created = <DownloadTask>[];
     final category = _knownCategory(categoryId);
     var queueOrder = _nextQueueOrder();
-    for (final url in urls) {
-      if (!isHttpUrl(url)) continue;
+    for (final raw in urls) {
+      final videoId = youtubeVideoId(raw);
+      final hash = infoHashOf(raw);
+      if (videoId == null && hash == null && !isHttpUrl(raw)) continue;
+      if (hash != null && !torrentEnabled) continue;
+      final url = videoId == null ? raw.trim() : canonicalYouTubeUrl(videoId);
       if (urlIsBlocked(url, tasks)) continue;
+      final source = hash != null
+          ? DownloadSource.torrent
+          : videoId != null
+          ? DownloadSource.youtube
+          : DownloadSource.http;
       final id = _uuid.v4();
-      final desired = resolveFileName(url: url, id: id);
-      final name = await _uniqueName(save.locator, desired, ignoreId: id);
+      final desired = switch (source) {
+        DownloadSource.youtube => youtubePlaceholderName(videoId!),
+        DownloadSource.torrent => torrentPlaceholderName(url, id),
+        DownloadSource.http => resolveFileName(url: url, id: id),
+      };
+      final name = source == DownloadSource.torrent
+          ? desired
+          : await _uniqueName(save.locator, desired, ignoreId: id);
       final createdAt = now.add(Duration(microseconds: created.length));
       final task = DownloadTask(
         id: id,
@@ -160,12 +188,13 @@ class DownloadController extends ChangeNotifier {
         totalBytes: null,
         etag: null,
         lastModified: null,
-        resumable: false,
+        resumable: source != DownloadSource.http,
         errorMessage: null,
         createdAt: createdAt,
         updatedAt: createdAt,
         categoryId: category,
         queueOrder: queueOrder,
+        source: source,
       );
       queueOrder += 1;
       created.add(task);
@@ -176,6 +205,53 @@ class DownloadController extends ChangeNotifier {
     final plan = _scheduler.fill(tasks, settings.maxConcurrent, DateTime.now());
     await _apply(plan);
     return created.length;
+  }
+
+  Future<String?> addTorrentFile(String path, {String? categoryId}) async {
+    final downloader = _torrents;
+    if (!torrentEnabled || downloader == null) {
+      return DownloadErrors.torrentUnsupported;
+    }
+    final TorrentFileSummary summary;
+    try {
+      summary = await downloader.readTorrentFile(path);
+    } on Object {
+      return DownloadErrors.invalidTorrent;
+    }
+    final magnet = 'magnet:?xt=urn:btih:${summary.infohashHex}';
+    if (urlIsBlocked(magnet, tasks)) return Fa.alreadyQueued;
+    final save = await _resolveLocation();
+    final id = _uuid.v4();
+    try {
+      await downloader.keepTorrentFile(taskId: id, sourcePath: path);
+    } on Object {
+      return DownloadErrors.torrent;
+    }
+    final cleaned = sanitizeFileName(summary.name);
+    final now = DateTime.now();
+    final task = DownloadTask(
+      id: id,
+      url: magnet,
+      fileName: cleaned.isEmpty ? summary.infohashHex : cleaned,
+      directory: save.locator,
+      status: DownloadStatus.queued,
+      bytesReceived: 0,
+      totalBytes: summary.totalBytes > 0 ? summary.totalBytes : null,
+      etag: null,
+      lastModified: null,
+      resumable: true,
+      errorMessage: null,
+      createdAt: now,
+      updatedAt: now,
+      source: DownloadSource.torrent,
+      categoryId: _knownCategory(categoryId),
+      queueOrder: _nextQueueOrder(),
+    );
+    tasks = [...tasks, task];
+    await _tasks.upsert(task);
+    final plan = _scheduler.fill(tasks, settings.maxConcurrent, DateTime.now());
+    await _apply(plan);
+    return null;
   }
 
   Future<void> pause(String id) async {
@@ -224,7 +300,11 @@ class DownloadController extends ChangeNotifier {
     notifyListeners();
     await job?.done;
     if (task != null) {
-      await _storage.deletePartial(task.directory, task.fileName);
+      if (task.source == DownloadSource.torrent) {
+        await _discardTorrent(task, deleteFiles: true);
+      } else {
+        await _storage.deletePartial(task.directory, task.fileName);
+      }
     }
     for (final startId in plan.toStart) {
       unawaited(_start(startId));
@@ -236,7 +316,9 @@ class DownloadController extends ChangeNotifier {
     if (task == null) return;
     tasks = tasks.where((item) => item.id != id).toList();
     await _tasks.delete(id);
-    if (deleteFile) {
+    if (task.source == DownloadSource.torrent) {
+      await _discardTorrent(task, deleteFiles: deleteFile);
+    } else if (deleteFile) {
       await _storage.deleteFile(task.directory, task.fileName);
     }
     notifyListeners();
@@ -417,6 +499,14 @@ class DownloadController extends ChangeNotifier {
     }
     final current = _find(id);
     if (current == null || job.reason != _StopReason.none) return;
+    if (current.source == DownloadSource.youtube) {
+      await _runYoutube(id, job);
+      return;
+    }
+    if (current.source == DownloadSource.torrent) {
+      await _runTorrent(id, job);
+      return;
+    }
     try {
       final result = await _engine.download(
         url: Uri.parse(current.url),
@@ -436,27 +526,159 @@ class DownloadController extends ChangeNotifier {
         onProgress: (progress) => _onProgress(id, progress),
         onSegments: (segments) => _rememberSegments(id, segments),
       );
-      if (result.completed) {
-        await _complete(id, result);
-        return;
-      }
-      if (job.reason == _StopReason.pause) {
-        await _saveStopped(id, result, DownloadStatus.paused);
-        return;
-      }
-      if (job.reason == _StopReason.quit) {
-        await _saveStopped(id, result, DownloadStatus.downloading);
-        return;
-      }
-      if (job.reason == _StopReason.cancel) return;
-      if (result.errorMessage != null) {
-        await _fail(id, result.errorMessage!, result: result);
-      }
+      await _finish(id, job, result);
     } on Object {
       if (job.reason == _StopReason.none && _find(id) != null) {
         await _fail(id, DownloadErrors.network);
       }
     }
+  }
+
+  Future<void> _runYoutube(String id, _Job job) async {
+    final task = _find(id);
+    if (task == null) return;
+    final Uri watchUrl;
+    try {
+      watchUrl = Uri.parse(task.url);
+    } on FormatException {
+      await _fail(id, DownloadErrors.youtube);
+      return;
+    }
+    final ResolvedYoutubeVideo resolved;
+    try {
+      resolved = await _youtube.resolve(watchUrl);
+    } on Object {
+      if (job.reason == _StopReason.none && _find(id) != null) {
+        await _fail(id, DownloadErrors.youtube);
+      }
+      return;
+    }
+    if (job.reason != _StopReason.none || _find(id) == null) return;
+    final latest = _find(id)!;
+    if (latest.bytesReceived == 0 && latest.segments.isEmpty) {
+      final videoId = youtubeVideoId(latest.url) ?? latest.id;
+      final desired = titledMp4Name(resolved.title, videoId);
+      final name = await _uniqueName(
+        latest.directory,
+        desired,
+        ignoreId: latest.id,
+      );
+      final named = latest.copyWith(
+        fileName: name,
+        totalBytes: resolved.totalBytes ?? latest.totalBytes,
+        etag: null,
+        lastModified: null,
+        updatedAt: DateTime.now(),
+      );
+      _replace(named);
+      await _tasks.upsert(named);
+      notifyListeners();
+    }
+    try {
+      final result = await _engine.download(
+        url: resolved.streamUrl,
+        etag: null,
+        lastModified: null,
+        connections: 1,
+        limiter: bandwidth,
+        userAgent: _youtubeUserAgent,
+        extraHeaders: const {
+          'referer': 'https://www.youtube.com/',
+          'origin': 'https://www.youtube.com',
+        },
+        partialLength: () {
+          final current = _find(id) ?? latest;
+          return _storage.partialLength(current.directory, current.fileName);
+        },
+        openDestination: (headers, {required bool append}) {
+          return _openDestination(id, headers, append: append);
+        },
+        shouldStop: () => job.reason != _StopReason.none,
+        onProgress: (progress) => _onProgress(id, progress),
+      );
+      await _finish(id, job, result);
+    } on Object {
+      if (job.reason == _StopReason.none && _find(id) != null) {
+        await _fail(id, DownloadErrors.youtube);
+      }
+    }
+  }
+
+  Future<void> _runTorrent(String id, _Job job) async {
+    final task = _find(id);
+    final downloader = _torrents;
+    if (task == null) return;
+    if (downloader == null) {
+      await _fail(id, DownloadErrors.torrentUnsupported);
+      return;
+    }
+    if (!task.directory.startsWith('path:')) {
+      await _fail(id, DownloadErrors.torrentFolder);
+      return;
+    }
+    final result = await downloader.download(
+      taskId: id,
+      magnetUri: task.url,
+      savePath: filesystemPath(task.directory),
+      shouldStop: () => job.reason != _StopReason.none,
+      onSnapshot: (snapshot) => _onTorrent(id, snapshot),
+    );
+    await _finish(id, job, result);
+  }
+
+  void _onTorrent(String id, TorrentSnapshot snapshot) {
+    final task = _find(id);
+    if (task == null || task.status != DownloadStatus.downloading) return;
+    final contentName = snapshot.contentName;
+    if (contentName != null &&
+        contentName.isNotEmpty &&
+        contentName != task.fileName) {
+      _replace(task.copyWith(fileName: contentName, updatedAt: DateTime.now()));
+    }
+    _onProgress(
+      id,
+      TransferProgress(
+        bytesReceived: snapshot.bytesReceived,
+        totalBytes: snapshot.totalBytes,
+        etag: null,
+        lastModified: null,
+        resumable: true,
+      ),
+    );
+  }
+
+  Future<void> _finish(String id, _Job job, EngineResult result) async {
+    if (result.completed) {
+      await _complete(id, result);
+      return;
+    }
+    if (job.reason == _StopReason.pause) {
+      await _saveStopped(id, result, DownloadStatus.paused);
+      return;
+    }
+    if (job.reason == _StopReason.quit) {
+      await _saveStopped(id, result, DownloadStatus.downloading);
+      return;
+    }
+    if (job.reason == _StopReason.cancel) return;
+    if (result.errorMessage != null) {
+      await _fail(id, result.errorMessage!, result: result);
+    }
+  }
+
+  Future<void> _discardTorrent(
+    DownloadTask task, {
+    required bool deleteFiles,
+  }) async {
+    final savePath = task.directory.startsWith('path:')
+        ? filesystemPath(task.directory)
+        : '';
+    await _torrents?.discard(
+      taskId: task.id,
+      savePath: savePath,
+      contentName: task.fileName,
+      deleteFiles: deleteFiles,
+    );
   }
 
   Future<DownloadDestination> _openDestination(
@@ -469,7 +691,9 @@ class DownloadController extends ChangeNotifier {
       throw StateError('task disappeared');
     }
     var name = task.fileName;
-    if (!append && task.bytesReceived == 0) {
+    if (!append &&
+        task.bytesReceived == 0 &&
+        task.source != DownloadSource.youtube) {
       final resolved = resolveFileName(
         contentDisposition: headers.contentDisposition,
         url: task.url,
@@ -479,8 +703,8 @@ class DownloadController extends ChangeNotifier {
     }
     final updated = task.copyWith(
       fileName: name,
-      etag: headers.etag ?? task.etag,
-      lastModified: headers.lastModified ?? task.lastModified,
+      etag: _keepHeader(task, headers.etag, task.etag),
+      lastModified: _keepHeader(task, headers.lastModified, task.lastModified),
       resumable: headers.resumable,
       totalBytes: headers.totalBytes ?? task.totalBytes,
       updatedAt: DateTime.now(),
@@ -497,8 +721,8 @@ class DownloadController extends ChangeNotifier {
     final updated = task.copyWith(
       bytesReceived: progress.bytesReceived,
       totalBytes: progress.totalBytes ?? task.totalBytes,
-      etag: progress.etag ?? task.etag,
-      lastModified: progress.lastModified ?? task.lastModified,
+      etag: _keepHeader(task, progress.etag, task.etag),
+      lastModified: _keepHeader(task, progress.lastModified, task.lastModified),
       resumable: progress.resumable,
       segments: progress.segments,
       updatedAt: DateTime.now(),
@@ -529,8 +753,8 @@ class DownloadController extends ChangeNotifier {
       task.copyWith(
         bytesReceived: result.bytesReceived,
         totalBytes: result.totalBytes ?? result.bytesReceived,
-        etag: result.etag ?? task.etag,
-        lastModified: result.lastModified ?? task.lastModified,
+        etag: _keepHeader(task, result.etag, task.etag),
+        lastModified: _keepHeader(task, result.lastModified, task.lastModified),
         resumable: result.resumable,
         segments: result.segments,
         updatedAt: DateTime.now(),
@@ -552,8 +776,12 @@ class DownloadController extends ChangeNotifier {
       task.copyWith(
         bytesReceived: result?.bytesReceived ?? task.bytesReceived,
         totalBytes: result?.totalBytes ?? task.totalBytes,
-        etag: result?.etag ?? task.etag,
-        lastModified: result?.lastModified ?? task.lastModified,
+        etag: _keepHeader(task, result?.etag, task.etag),
+        lastModified: _keepHeader(
+          task,
+          result?.lastModified,
+          task.lastModified,
+        ),
         resumable: result?.resumable ?? task.resumable,
         segments: result?.segments ?? task.segments,
         updatedAt: DateTime.now(),
@@ -580,8 +808,8 @@ class DownloadController extends ChangeNotifier {
       status: status,
       bytesReceived: result.bytesReceived,
       totalBytes: result.totalBytes ?? task.totalBytes,
-      etag: result.etag ?? task.etag,
-      lastModified: result.lastModified ?? task.lastModified,
+      etag: _keepHeader(task, result.etag, task.etag),
+      lastModified: _keepHeader(task, result.lastModified, task.lastModified),
       resumable: result.resumable,
       segments: result.segments,
       updatedAt: DateTime.now(),
@@ -589,6 +817,11 @@ class DownloadController extends ChangeNotifier {
     _replace(updated);
     await _tasks.upsert(updated);
     notifyListeners();
+  }
+
+  String? _keepHeader(DownloadTask task, String? incoming, String? current) {
+    if (task.source == DownloadSource.youtube) return null;
+    return incoming ?? current;
   }
 
   Future<String> _uniqueName(
@@ -712,6 +945,11 @@ class DownloadController extends ChangeNotifier {
   void dispose() {
     _saveTimer?.cancel();
     unawaited(_bridge?.stop());
+    unawaited(_torrents?.close());
     super.dispose();
   }
 }
+
+const _youtubeUserAgent =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/96.0.4664.18 Safari/537.36';

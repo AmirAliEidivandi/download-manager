@@ -1,6 +1,6 @@
 import 'download_status.dart';
 import 'download_task.dart';
-import 'url_parser.dart';
+import 'source_links.dart';
 
 class AddCandidate {
   const AddCandidate({
@@ -21,8 +21,12 @@ class AddSheetModel {
   final bool nothingFound;
 }
 
-AddSheetModel prepareClipboardAdd(String? text, List<DownloadTask> tasks) {
-  final urls = _urls(text);
+AddSheetModel prepareClipboardAdd(
+  String? text,
+  List<DownloadTask> tasks, {
+  bool torrents = true,
+}) {
+  final urls = collectAddTargets(text, torrents: torrents);
   if (urls.isEmpty) {
     return const AddSheetModel(candidates: [], nothingFound: true);
   }
@@ -42,12 +46,9 @@ AddSheetModel prepareClipboardAdd(String? text, List<DownloadTask> tasks) {
 bool urlIsBlocked(String url, List<DownloadTask> tasks) => _blocked(url, tasks);
 
 bool _blocked(String url, List<DownloadTask> tasks) {
+  final identity = linkIdentity(url);
   return tasks.any(
-    (task) => task.url == url && blocksDuplicateUrl(task.status),
+    (task) =>
+        blocksDuplicateUrl(task.status) && linkIdentity(task.url) == identity,
   );
-}
-
-List<String> _urls(String? text) {
-  if (text == null || text.trim().isEmpty) return const [];
-  return extractUrls(text);
 }

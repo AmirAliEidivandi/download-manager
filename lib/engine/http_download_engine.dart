@@ -6,7 +6,7 @@ import '../domain/download_errors.dart';
 import '../domain/download_segment.dart';
 import 'download_destination.dart';
 
-const _userAgent = 'DownloadManager/0.3.0';
+const _userAgent = 'DownloadManager/0.4.0';
 const segmentedMinimumBytes = 1024 * 1024;
 
 class DownloadHeaders {
@@ -88,6 +88,8 @@ class HttpDownloadEngine {
     List<DownloadSegment> savedSegments = const [],
     Future<void> Function(List<DownloadSegment> segments)? onSegments,
     BandwidthLimiter? limiter,
+    String? userAgent,
+    Map<String, String> extraHeaders = const {},
   }) async {
     if (url.scheme != 'http' && url.scheme != 'https') {
       return _failed(DownloadErrors.failed, bytes: 0);
@@ -129,6 +131,8 @@ class HttpDownloadEngine {
         shouldStop: shouldStop,
         onProgress: onProgress,
         limiter: limiter,
+        userAgent: userAgent,
+        extraHeaders: extraHeaders,
       );
     }
     return _probeOrSegment(
@@ -158,13 +162,15 @@ class HttpDownloadEngine {
     bool Function()? shouldStop,
     void Function(TransferProgress progress)? onProgress,
     BandwidthLimiter? limiter,
+    String? userAgent,
+    Map<String, String> extraHeaders = const {},
   }) async {
     if (url.scheme != 'http' && url.scheme != 'https') {
       return _failed(DownloadErrors.failed, bytes: 0);
     }
     final client = HttpClient();
     client.connectionTimeout = const Duration(seconds: 30);
-    client.userAgent = _userAgent;
+    client.userAgent = userAgent ?? _userAgent;
     var received = 0;
     int? total;
     String? responseEtag = etag;
@@ -191,6 +197,7 @@ class HttpDownloadEngine {
           start: start,
           etag: etag,
           lastModified: lastModified,
+          extraHeaders: extraHeaders,
         );
         final code = response.statusCode;
         if (code == HttpStatus.notFound) {
@@ -346,8 +353,10 @@ Future<HttpClientResponse> _send(
   required int start,
   String? etag,
   String? lastModified,
+  Map<String, String> extraHeaders = const {},
 }) async {
   final request = await client.getUrl(url);
+  extraHeaders.forEach(request.headers.set);
   if (start > 0) {
     request.headers.set(HttpHeaders.rangeHeader, 'bytes=$start-');
     if (etag != null && etag.isNotEmpty) {
