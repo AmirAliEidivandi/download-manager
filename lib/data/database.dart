@@ -71,14 +71,46 @@ class Categories extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+@DataClassName('NearbyIdentityRow')
+class NearbyIdentities extends Table {
+  IntColumn get id => integer()();
+  TextColumn get deviceId => text()();
+  TextColumn get deviceName => text()();
+  TextColumn get pairingCode => text()();
+  BoolColumn get discoverable => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DataClassName('PairedDeviceRow')
+class PairedDevices extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get host => text()();
+  IntColumn get port => integer()();
+  TextColumn get pairingCode => text()();
+  DateTimeColumn get pairedAt => dateTime()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DriftDatabase(
-  tables: [DownloadTasks, SettingsEntries, DownloadSegments, Categories],
+  tables: [
+    DownloadTasks,
+    SettingsEntries,
+    DownloadSegments,
+    Categories,
+    NearbyIdentities,
+    PairedDevices,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -111,6 +143,10 @@ class AppDatabase extends _$AppDatabase {
           settingsEntries.acceptBrowser,
         );
         await migrator.addColumn(settingsEntries, settingsEntries.browserToken);
+      }
+      if (from < 5) {
+        await migrator.createTable(nearbyIdentities);
+        await migrator.createTable(pairedDevices);
       }
     },
   );

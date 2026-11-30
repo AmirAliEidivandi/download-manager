@@ -6,6 +6,7 @@ import '../../domain/download_status.dart';
 import '../../domain/download_task.dart';
 import '../../domain/queue_scheduler.dart';
 import '../../download_controller.dart';
+import '../../nearby/nearby_controller.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../widgets/add_sheet.dart';
@@ -17,9 +18,10 @@ import 'settings_page.dart';
 enum TaskFilter { all, downloading, queued, completed, failed }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.controller});
+  const HomePage({super.key, required this.controller, this.nearby});
 
   final DownloadController controller;
+  final NearbyController? nearby;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -54,8 +56,10 @@ class _HomePageState extends State<HomePage> {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (context) =>
-                        SettingsPage(controller: widget.controller),
+                    builder: (context) => SettingsPage(
+                      controller: widget.controller,
+                      nearby: widget.nearby,
+                    ),
                   ),
                 );
               },

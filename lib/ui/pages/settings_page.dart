@@ -6,18 +6,22 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/app_settings.dart';
 import '../../domain/category.dart';
 import '../../download_controller.dart';
+import '../../nearby/nearby_controller.dart';
 import '../theme.dart';
 import '../widgets/app_scaffold.dart';
+import 'nearby_section.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
     required this.controller,
     this.showBrowserSettings,
+    this.nearby,
   });
 
   final DownloadController controller;
   final bool? showBrowserSettings;
+  final NearbyController? nearby;
 
   @override
   Widget build(BuildContext context) {
@@ -293,6 +297,10 @@ class SettingsPage extends StatelessWidget {
                     child: Text(copy.addCategory),
                   ),
                 ),
+                if (nearby != null) ...[
+                  const SizedBox(height: AppSpace.s24),
+                  NearbySettings(nearby: nearby!, copy: copy),
+                ],
               ],
             ),
           ),

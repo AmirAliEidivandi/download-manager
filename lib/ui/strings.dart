@@ -68,6 +68,24 @@ abstract final class Fa {
   static const copyToken = 'کپی رمز';
   static const tokenCopied = 'رمز کپی شد';
   static const browserPortBusy = 'ارتباط مرورگر باز نشد.';
+  static const nearbyDevices = 'دستگاه‌های نزدیک';
+  static const discoverable = 'شناسایی در شبکه محلی';
+  static const discoverableHint = 'فقط لینک به صف دستگاه دیگر فرستاده می‌شود';
+  static const pairingCodeLabel = 'کد اتصال';
+  static const otherDeviceCode = 'کد دستگاه دیگر';
+  static const pairAction = 'اتصال';
+  static const noPairedDevices = 'هنوز دستگاهی متصل نشده';
+  static const viewQueue = 'مشاهده صف';
+  static const sendToQueue = 'فرستادن به صف';
+  static const deviceUnreachable = 'دستگاه در دسترس نیست';
+  static const noLan = 'شبکه محلی پیدا نشد';
+  static const pairFailed = 'اتصال برقرار نشد';
+  static const pairNotFound = 'دستگاهی با این کد پیدا نشد';
+  static const codeInvalid = 'کد باید شش رقم باشد';
+  static const sentToQueue = 'به صف دستگاه اضافه شد';
+  static const listenFailed = 'شنیدن روی شبکه ممکن نشد';
+  static const remoteEmpty = 'صف این دستگاه خالی است';
+  static const refresh = 'تازه‌سازی';
 }
 
 abstract final class En {
@@ -135,6 +153,25 @@ abstract final class En {
   static const copyToken = 'Copy token';
   static const tokenCopied = 'Token copied';
   static const browserPortBusy = 'The browser connection could not be opened.';
+  static const nearbyDevices = 'Nearby devices';
+  static const discoverable = 'Discoverable on the local network';
+  static const discoverableHint =
+      'Only a link is sent to the other device’s queue';
+  static const pairingCodeLabel = 'Pairing code';
+  static const otherDeviceCode = 'Other device’s code';
+  static const pairAction = 'Pair';
+  static const noPairedDevices = 'No paired devices yet';
+  static const viewQueue = 'View queue';
+  static const sendToQueue = 'Send to queue';
+  static const deviceUnreachable = 'The device is unreachable';
+  static const noLan = 'No local network found';
+  static const pairFailed = 'Pairing failed';
+  static const pairNotFound = 'No device with that code was found';
+  static const codeInvalid = 'The code must be six digits';
+  static const sentToQueue = 'Added to the device queue';
+  static const listenFailed = 'Listening on the network failed';
+  static const remoteEmpty = 'This device’s queue is empty';
+  static const refresh = 'Refresh';
 }
 
 class AppCopy {
@@ -219,6 +256,29 @@ class AppCopy {
   String get tokenCopied => isPersian ? Fa.tokenCopied : En.tokenCopied;
   String get browserPortBusy =>
       isPersian ? Fa.browserPortBusy : En.browserPortBusy;
+  String get nearbyDevices => isPersian ? Fa.nearbyDevices : En.nearbyDevices;
+  String get discoverable => isPersian ? Fa.discoverable : En.discoverable;
+  String get discoverableHint =>
+      isPersian ? Fa.discoverableHint : En.discoverableHint;
+  String get pairingCodeLabel =>
+      isPersian ? Fa.pairingCodeLabel : En.pairingCodeLabel;
+  String get otherDeviceCode =>
+      isPersian ? Fa.otherDeviceCode : En.otherDeviceCode;
+  String get pairAction => isPersian ? Fa.pairAction : En.pairAction;
+  String get noPairedDevices =>
+      isPersian ? Fa.noPairedDevices : En.noPairedDevices;
+  String get viewQueue => isPersian ? Fa.viewQueue : En.viewQueue;
+  String get sendToQueue => isPersian ? Fa.sendToQueue : En.sendToQueue;
+  String get deviceUnreachable =>
+      isPersian ? Fa.deviceUnreachable : En.deviceUnreachable;
+  String get noLan => isPersian ? Fa.noLan : En.noLan;
+  String get pairFailed => isPersian ? Fa.pairFailed : En.pairFailed;
+  String get pairNotFound => isPersian ? Fa.pairNotFound : En.pairNotFound;
+  String get codeInvalid => isPersian ? Fa.codeInvalid : En.codeInvalid;
+  String get sentToQueue => isPersian ? Fa.sentToQueue : En.sentToQueue;
+  String get listenFailed => isPersian ? Fa.listenFailed : En.listenFailed;
+  String get remoteEmpty => isPersian ? Fa.remoteEmpty : En.remoteEmpty;
+  String get refresh => isPersian ? Fa.refresh : En.refresh;
 
   String digits(String value) => isPersian ? toPersianDigits(value) : value;
 

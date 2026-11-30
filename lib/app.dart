@@ -2,13 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'domain/app_settings.dart';
 import 'download_controller.dart';
+import 'nearby/nearby_controller.dart';
 import 'ui/pages/home_page.dart';
 import 'ui/theme.dart';
 
 class DownloadApp extends StatelessWidget {
-  const DownloadApp({super.key, required this.controller});
+  const DownloadApp({super.key, required this.controller, this.nearby});
 
   final DownloadController controller;
+  final NearbyController? nearby;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +34,7 @@ class DownloadApp extends StatelessWidget {
               ),
             );
           },
-          home: HomePage(controller: controller),
+          home: HomePage(controller: controller, nearby: nearby),
         );
       },
     );
