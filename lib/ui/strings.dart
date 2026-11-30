@@ -37,6 +37,24 @@ abstract final class Fa {
   static const completed = 'تمام‌شده';
   static const failed = 'ناموفق';
   static const linkHint = 'https://';
+  static const nearbyDevices = 'دستگاه‌های نزدیک';
+  static const discoverable = 'شناسایی در شبکه محلی';
+  static const discoverableHint = 'فقط لینک به صف دستگاه دیگر فرستاده می‌شود';
+  static const pairingCodeLabel = 'کد اتصال';
+  static const otherDeviceCode = 'کد دستگاه دیگر';
+  static const pairAction = 'اتصال';
+  static const noPairedDevices = 'هنوز دستگاهی متصل نشده';
+  static const viewQueue = 'مشاهده صف';
+  static const sendToQueue = 'فرستادن به صف';
+  static const deviceUnreachable = 'دستگاه در دسترس نیست';
+  static const noLan = 'شبکه محلی پیدا نشد';
+  static const pairFailed = 'اتصال برقرار نشد';
+  static const pairNotFound = 'دستگاهی با این کد پیدا نشد';
+  static const codeInvalid = 'کد باید شش رقم باشد';
+  static const sentToQueue = 'به صف دستگاه اضافه شد';
+  static const listenFailed = 'شنیدن روی شبکه ممکن نشد';
+  static const remoteEmpty = 'صف این دستگاه خالی است';
+  static const refresh = 'تازه‌سازی';
 }
 
 String statusLabel(DownloadStatus status) {

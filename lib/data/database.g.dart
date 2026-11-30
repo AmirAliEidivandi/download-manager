@@ -1511,6 +1511,777 @@ class DownloadSegmentsCompanion extends UpdateCompanion<SegmentRow> {
   }
 }
 
+class $NearbyIdentitiesTable extends NearbyIdentities
+    with TableInfo<$NearbyIdentitiesTable, NearbyIdentityRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $NearbyIdentitiesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deviceIdMeta = const VerificationMeta(
+    'deviceId',
+  );
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+    'device_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deviceNameMeta = const VerificationMeta(
+    'deviceName',
+  );
+  @override
+  late final GeneratedColumn<String> deviceName = GeneratedColumn<String>(
+    'device_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pairingCodeMeta = const VerificationMeta(
+    'pairingCode',
+  );
+  @override
+  late final GeneratedColumn<String> pairingCode = GeneratedColumn<String>(
+    'pairing_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _discoverableMeta = const VerificationMeta(
+    'discoverable',
+  );
+  @override
+  late final GeneratedColumn<bool> discoverable = GeneratedColumn<bool>(
+    'discoverable',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("discoverable" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    deviceId,
+    deviceName,
+    pairingCode,
+    discoverable,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'nearby_identities';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<NearbyIdentityRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(
+        _deviceIdMeta,
+        deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceIdMeta);
+    }
+    if (data.containsKey('device_name')) {
+      context.handle(
+        _deviceNameMeta,
+        deviceName.isAcceptableOrUnknown(data['device_name']!, _deviceNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deviceNameMeta);
+    }
+    if (data.containsKey('pairing_code')) {
+      context.handle(
+        _pairingCodeMeta,
+        pairingCode.isAcceptableOrUnknown(
+          data['pairing_code']!,
+          _pairingCodeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_pairingCodeMeta);
+    }
+    if (data.containsKey('discoverable')) {
+      context.handle(
+        _discoverableMeta,
+        discoverable.isAcceptableOrUnknown(
+          data['discoverable']!,
+          _discoverableMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  NearbyIdentityRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return NearbyIdentityRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      deviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_id'],
+      )!,
+      deviceName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device_name'],
+      )!,
+      pairingCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pairing_code'],
+      )!,
+      discoverable: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}discoverable'],
+      )!,
+    );
+  }
+
+  @override
+  $NearbyIdentitiesTable createAlias(String alias) {
+    return $NearbyIdentitiesTable(attachedDatabase, alias);
+  }
+}
+
+class NearbyIdentityRow extends DataClass
+    implements Insertable<NearbyIdentityRow> {
+  final int id;
+  final String deviceId;
+  final String deviceName;
+  final String pairingCode;
+  final bool discoverable;
+  const NearbyIdentityRow({
+    required this.id,
+    required this.deviceId,
+    required this.deviceName,
+    required this.pairingCode,
+    required this.discoverable,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['device_id'] = Variable<String>(deviceId);
+    map['device_name'] = Variable<String>(deviceName);
+    map['pairing_code'] = Variable<String>(pairingCode);
+    map['discoverable'] = Variable<bool>(discoverable);
+    return map;
+  }
+
+  NearbyIdentitiesCompanion toCompanion(bool nullToAbsent) {
+    return NearbyIdentitiesCompanion(
+      id: Value(id),
+      deviceId: Value(deviceId),
+      deviceName: Value(deviceName),
+      pairingCode: Value(pairingCode),
+      discoverable: Value(discoverable),
+    );
+  }
+
+  factory NearbyIdentityRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return NearbyIdentityRow(
+      id: serializer.fromJson<int>(json['id']),
+      deviceId: serializer.fromJson<String>(json['deviceId']),
+      deviceName: serializer.fromJson<String>(json['deviceName']),
+      pairingCode: serializer.fromJson<String>(json['pairingCode']),
+      discoverable: serializer.fromJson<bool>(json['discoverable']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'deviceId': serializer.toJson<String>(deviceId),
+      'deviceName': serializer.toJson<String>(deviceName),
+      'pairingCode': serializer.toJson<String>(pairingCode),
+      'discoverable': serializer.toJson<bool>(discoverable),
+    };
+  }
+
+  NearbyIdentityRow copyWith({
+    int? id,
+    String? deviceId,
+    String? deviceName,
+    String? pairingCode,
+    bool? discoverable,
+  }) => NearbyIdentityRow(
+    id: id ?? this.id,
+    deviceId: deviceId ?? this.deviceId,
+    deviceName: deviceName ?? this.deviceName,
+    pairingCode: pairingCode ?? this.pairingCode,
+    discoverable: discoverable ?? this.discoverable,
+  );
+  NearbyIdentityRow copyWithCompanion(NearbyIdentitiesCompanion data) {
+    return NearbyIdentityRow(
+      id: data.id.present ? data.id.value : this.id,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      deviceName: data.deviceName.present
+          ? data.deviceName.value
+          : this.deviceName,
+      pairingCode: data.pairingCode.present
+          ? data.pairingCode.value
+          : this.pairingCode,
+      discoverable: data.discoverable.present
+          ? data.discoverable.value
+          : this.discoverable,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NearbyIdentityRow(')
+          ..write('id: $id, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('deviceName: $deviceName, ')
+          ..write('pairingCode: $pairingCode, ')
+          ..write('discoverable: $discoverable')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, deviceId, deviceName, pairingCode, discoverable);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NearbyIdentityRow &&
+          other.id == this.id &&
+          other.deviceId == this.deviceId &&
+          other.deviceName == this.deviceName &&
+          other.pairingCode == this.pairingCode &&
+          other.discoverable == this.discoverable);
+}
+
+class NearbyIdentitiesCompanion extends UpdateCompanion<NearbyIdentityRow> {
+  final Value<int> id;
+  final Value<String> deviceId;
+  final Value<String> deviceName;
+  final Value<String> pairingCode;
+  final Value<bool> discoverable;
+  const NearbyIdentitiesCompanion({
+    this.id = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.deviceName = const Value.absent(),
+    this.pairingCode = const Value.absent(),
+    this.discoverable = const Value.absent(),
+  });
+  NearbyIdentitiesCompanion.insert({
+    this.id = const Value.absent(),
+    required String deviceId,
+    required String deviceName,
+    required String pairingCode,
+    this.discoverable = const Value.absent(),
+  }) : deviceId = Value(deviceId),
+       deviceName = Value(deviceName),
+       pairingCode = Value(pairingCode);
+  static Insertable<NearbyIdentityRow> custom({
+    Expression<int>? id,
+    Expression<String>? deviceId,
+    Expression<String>? deviceName,
+    Expression<String>? pairingCode,
+    Expression<bool>? discoverable,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (deviceId != null) 'device_id': deviceId,
+      if (deviceName != null) 'device_name': deviceName,
+      if (pairingCode != null) 'pairing_code': pairingCode,
+      if (discoverable != null) 'discoverable': discoverable,
+    });
+  }
+
+  NearbyIdentitiesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? deviceId,
+    Value<String>? deviceName,
+    Value<String>? pairingCode,
+    Value<bool>? discoverable,
+  }) {
+    return NearbyIdentitiesCompanion(
+      id: id ?? this.id,
+      deviceId: deviceId ?? this.deviceId,
+      deviceName: deviceName ?? this.deviceName,
+      pairingCode: pairingCode ?? this.pairingCode,
+      discoverable: discoverable ?? this.discoverable,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (deviceName.present) {
+      map['device_name'] = Variable<String>(deviceName.value);
+    }
+    if (pairingCode.present) {
+      map['pairing_code'] = Variable<String>(pairingCode.value);
+    }
+    if (discoverable.present) {
+      map['discoverable'] = Variable<bool>(discoverable.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('NearbyIdentitiesCompanion(')
+          ..write('id: $id, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('deviceName: $deviceName, ')
+          ..write('pairingCode: $pairingCode, ')
+          ..write('discoverable: $discoverable')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $PairedDevicesTable extends PairedDevices
+    with TableInfo<$PairedDevicesTable, PairedDeviceRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PairedDevicesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hostMeta = const VerificationMeta('host');
+  @override
+  late final GeneratedColumn<String> host = GeneratedColumn<String>(
+    'host',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _portMeta = const VerificationMeta('port');
+  @override
+  late final GeneratedColumn<int> port = GeneratedColumn<int>(
+    'port',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pairingCodeMeta = const VerificationMeta(
+    'pairingCode',
+  );
+  @override
+  late final GeneratedColumn<String> pairingCode = GeneratedColumn<String>(
+    'pairing_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pairedAtMeta = const VerificationMeta(
+    'pairedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> pairedAt = GeneratedColumn<DateTime>(
+    'paired_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    host,
+    port,
+    pairingCode,
+    pairedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'paired_devices';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PairedDeviceRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('host')) {
+      context.handle(
+        _hostMeta,
+        host.isAcceptableOrUnknown(data['host']!, _hostMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_hostMeta);
+    }
+    if (data.containsKey('port')) {
+      context.handle(
+        _portMeta,
+        port.isAcceptableOrUnknown(data['port']!, _portMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_portMeta);
+    }
+    if (data.containsKey('pairing_code')) {
+      context.handle(
+        _pairingCodeMeta,
+        pairingCode.isAcceptableOrUnknown(
+          data['pairing_code']!,
+          _pairingCodeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_pairingCodeMeta);
+    }
+    if (data.containsKey('paired_at')) {
+      context.handle(
+        _pairedAtMeta,
+        pairedAt.isAcceptableOrUnknown(data['paired_at']!, _pairedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pairedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PairedDeviceRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PairedDeviceRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      host: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}host'],
+      )!,
+      port: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}port'],
+      )!,
+      pairingCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pairing_code'],
+      )!,
+      pairedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}paired_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PairedDevicesTable createAlias(String alias) {
+    return $PairedDevicesTable(attachedDatabase, alias);
+  }
+}
+
+class PairedDeviceRow extends DataClass implements Insertable<PairedDeviceRow> {
+  final String id;
+  final String name;
+  final String host;
+  final int port;
+  final String pairingCode;
+  final DateTime pairedAt;
+  const PairedDeviceRow({
+    required this.id,
+    required this.name,
+    required this.host,
+    required this.port,
+    required this.pairingCode,
+    required this.pairedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['host'] = Variable<String>(host);
+    map['port'] = Variable<int>(port);
+    map['pairing_code'] = Variable<String>(pairingCode);
+    map['paired_at'] = Variable<DateTime>(pairedAt);
+    return map;
+  }
+
+  PairedDevicesCompanion toCompanion(bool nullToAbsent) {
+    return PairedDevicesCompanion(
+      id: Value(id),
+      name: Value(name),
+      host: Value(host),
+      port: Value(port),
+      pairingCode: Value(pairingCode),
+      pairedAt: Value(pairedAt),
+    );
+  }
+
+  factory PairedDeviceRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PairedDeviceRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      host: serializer.fromJson<String>(json['host']),
+      port: serializer.fromJson<int>(json['port']),
+      pairingCode: serializer.fromJson<String>(json['pairingCode']),
+      pairedAt: serializer.fromJson<DateTime>(json['pairedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'host': serializer.toJson<String>(host),
+      'port': serializer.toJson<int>(port),
+      'pairingCode': serializer.toJson<String>(pairingCode),
+      'pairedAt': serializer.toJson<DateTime>(pairedAt),
+    };
+  }
+
+  PairedDeviceRow copyWith({
+    String? id,
+    String? name,
+    String? host,
+    int? port,
+    String? pairingCode,
+    DateTime? pairedAt,
+  }) => PairedDeviceRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    host: host ?? this.host,
+    port: port ?? this.port,
+    pairingCode: pairingCode ?? this.pairingCode,
+    pairedAt: pairedAt ?? this.pairedAt,
+  );
+  PairedDeviceRow copyWithCompanion(PairedDevicesCompanion data) {
+    return PairedDeviceRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      host: data.host.present ? data.host.value : this.host,
+      port: data.port.present ? data.port.value : this.port,
+      pairingCode: data.pairingCode.present
+          ? data.pairingCode.value
+          : this.pairingCode,
+      pairedAt: data.pairedAt.present ? data.pairedAt.value : this.pairedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PairedDeviceRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('host: $host, ')
+          ..write('port: $port, ')
+          ..write('pairingCode: $pairingCode, ')
+          ..write('pairedAt: $pairedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, host, port, pairingCode, pairedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PairedDeviceRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.host == this.host &&
+          other.port == this.port &&
+          other.pairingCode == this.pairingCode &&
+          other.pairedAt == this.pairedAt);
+}
+
+class PairedDevicesCompanion extends UpdateCompanion<PairedDeviceRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> host;
+  final Value<int> port;
+  final Value<String> pairingCode;
+  final Value<DateTime> pairedAt;
+  final Value<int> rowid;
+  const PairedDevicesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.host = const Value.absent(),
+    this.port = const Value.absent(),
+    this.pairingCode = const Value.absent(),
+    this.pairedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PairedDevicesCompanion.insert({
+    required String id,
+    required String name,
+    required String host,
+    required int port,
+    required String pairingCode,
+    required DateTime pairedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       host = Value(host),
+       port = Value(port),
+       pairingCode = Value(pairingCode),
+       pairedAt = Value(pairedAt);
+  static Insertable<PairedDeviceRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? host,
+    Expression<int>? port,
+    Expression<String>? pairingCode,
+    Expression<DateTime>? pairedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (host != null) 'host': host,
+      if (port != null) 'port': port,
+      if (pairingCode != null) 'pairing_code': pairingCode,
+      if (pairedAt != null) 'paired_at': pairedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PairedDevicesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? host,
+    Value<int>? port,
+    Value<String>? pairingCode,
+    Value<DateTime>? pairedAt,
+    Value<int>? rowid,
+  }) {
+    return PairedDevicesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      host: host ?? this.host,
+      port: port ?? this.port,
+      pairingCode: pairingCode ?? this.pairingCode,
+      pairedAt: pairedAt ?? this.pairedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (host.present) {
+      map['host'] = Variable<String>(host.value);
+    }
+    if (port.present) {
+      map['port'] = Variable<int>(port.value);
+    }
+    if (pairingCode.present) {
+      map['pairing_code'] = Variable<String>(pairingCode.value);
+    }
+    if (pairedAt.present) {
+      map['paired_at'] = Variable<DateTime>(pairedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PairedDevicesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('host: $host, ')
+          ..write('port: $port, ')
+          ..write('pairingCode: $pairingCode, ')
+          ..write('pairedAt: $pairedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1521,6 +2292,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DownloadSegmentsTable downloadSegments = $DownloadSegmentsTable(
     this,
   );
+  late final $NearbyIdentitiesTable nearbyIdentities = $NearbyIdentitiesTable(
+    this,
+  );
+  late final $PairedDevicesTable pairedDevices = $PairedDevicesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1529,6 +2304,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     downloadTasks,
     settingsEntries,
     downloadSegments,
+    nearbyIdentities,
+    pairedDevices,
   ];
 }
 
@@ -2326,6 +3103,455 @@ typedef $$DownloadSegmentsTableProcessedTableManager =
       SegmentRow,
       PrefetchHooks Function()
     >;
+typedef $$NearbyIdentitiesTableCreateCompanionBuilder =
+    NearbyIdentitiesCompanion Function({
+      Value<int> id,
+      required String deviceId,
+      required String deviceName,
+      required String pairingCode,
+      Value<bool> discoverable,
+    });
+typedef $$NearbyIdentitiesTableUpdateCompanionBuilder =
+    NearbyIdentitiesCompanion Function({
+      Value<int> id,
+      Value<String> deviceId,
+      Value<String> deviceName,
+      Value<String> pairingCode,
+      Value<bool> discoverable,
+    });
+
+class $$NearbyIdentitiesTableFilterComposer
+    extends Composer<_$AppDatabase, $NearbyIdentitiesTable> {
+  $$NearbyIdentitiesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deviceName => $composableBuilder(
+    column: $table.deviceName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pairingCode => $composableBuilder(
+    column: $table.pairingCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get discoverable => $composableBuilder(
+    column: $table.discoverable,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$NearbyIdentitiesTableOrderingComposer
+    extends Composer<_$AppDatabase, $NearbyIdentitiesTable> {
+  $$NearbyIdentitiesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+    column: $table.deviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deviceName => $composableBuilder(
+    column: $table.deviceName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pairingCode => $composableBuilder(
+    column: $table.pairingCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get discoverable => $composableBuilder(
+    column: $table.discoverable,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$NearbyIdentitiesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $NearbyIdentitiesTable> {
+  $$NearbyIdentitiesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<String> get deviceName => $composableBuilder(
+    column: $table.deviceName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get pairingCode => $composableBuilder(
+    column: $table.pairingCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get discoverable => $composableBuilder(
+    column: $table.discoverable,
+    builder: (column) => column,
+  );
+}
+
+class $$NearbyIdentitiesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $NearbyIdentitiesTable,
+          NearbyIdentityRow,
+          $$NearbyIdentitiesTableFilterComposer,
+          $$NearbyIdentitiesTableOrderingComposer,
+          $$NearbyIdentitiesTableAnnotationComposer,
+          $$NearbyIdentitiesTableCreateCompanionBuilder,
+          $$NearbyIdentitiesTableUpdateCompanionBuilder,
+          (
+            NearbyIdentityRow,
+            BaseReferences<
+              _$AppDatabase,
+              $NearbyIdentitiesTable,
+              NearbyIdentityRow
+            >,
+          ),
+          NearbyIdentityRow,
+          PrefetchHooks Function()
+        > {
+  $$NearbyIdentitiesTableTableManager(
+    _$AppDatabase db,
+    $NearbyIdentitiesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$NearbyIdentitiesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$NearbyIdentitiesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$NearbyIdentitiesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> deviceId = const Value.absent(),
+                Value<String> deviceName = const Value.absent(),
+                Value<String> pairingCode = const Value.absent(),
+                Value<bool> discoverable = const Value.absent(),
+              }) => NearbyIdentitiesCompanion(
+                id: id,
+                deviceId: deviceId,
+                deviceName: deviceName,
+                pairingCode: pairingCode,
+                discoverable: discoverable,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String deviceId,
+                required String deviceName,
+                required String pairingCode,
+                Value<bool> discoverable = const Value.absent(),
+              }) => NearbyIdentitiesCompanion.insert(
+                id: id,
+                deviceId: deviceId,
+                deviceName: deviceName,
+                pairingCode: pairingCode,
+                discoverable: discoverable,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$NearbyIdentitiesTable, NearbyIdentityRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $NearbyIdentitiesTable,
+                    NearbyIdentityRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$NearbyIdentitiesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $NearbyIdentitiesTable,
+      NearbyIdentityRow,
+      $$NearbyIdentitiesTableFilterComposer,
+      $$NearbyIdentitiesTableOrderingComposer,
+      $$NearbyIdentitiesTableAnnotationComposer,
+      $$NearbyIdentitiesTableCreateCompanionBuilder,
+      $$NearbyIdentitiesTableUpdateCompanionBuilder,
+      (
+        NearbyIdentityRow,
+        BaseReferences<
+          _$AppDatabase,
+          $NearbyIdentitiesTable,
+          NearbyIdentityRow
+        >,
+      ),
+      NearbyIdentityRow,
+      PrefetchHooks Function()
+    >;
+typedef $$PairedDevicesTableCreateCompanionBuilder =
+    PairedDevicesCompanion Function({
+      required String id,
+      required String name,
+      required String host,
+      required int port,
+      required String pairingCode,
+      required DateTime pairedAt,
+      Value<int> rowid,
+    });
+typedef $$PairedDevicesTableUpdateCompanionBuilder =
+    PairedDevicesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> host,
+      Value<int> port,
+      Value<String> pairingCode,
+      Value<DateTime> pairedAt,
+      Value<int> rowid,
+    });
+
+class $$PairedDevicesTableFilterComposer
+    extends Composer<_$AppDatabase, $PairedDevicesTable> {
+  $$PairedDevicesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get host => $composableBuilder(
+    column: $table.host,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get port => $composableBuilder(
+    column: $table.port,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pairingCode => $composableBuilder(
+    column: $table.pairingCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get pairedAt => $composableBuilder(
+    column: $table.pairedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PairedDevicesTableOrderingComposer
+    extends Composer<_$AppDatabase, $PairedDevicesTable> {
+  $$PairedDevicesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get host => $composableBuilder(
+    column: $table.host,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get port => $composableBuilder(
+    column: $table.port,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pairingCode => $composableBuilder(
+    column: $table.pairingCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get pairedAt => $composableBuilder(
+    column: $table.pairedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PairedDevicesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PairedDevicesTable> {
+  $$PairedDevicesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get host =>
+      $composableBuilder(column: $table.host, builder: (column) => column);
+
+  GeneratedColumn<int> get port =>
+      $composableBuilder(column: $table.port, builder: (column) => column);
+
+  GeneratedColumn<String> get pairingCode => $composableBuilder(
+    column: $table.pairingCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get pairedAt =>
+      $composableBuilder(column: $table.pairedAt, builder: (column) => column);
+}
+
+class $$PairedDevicesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PairedDevicesTable,
+          PairedDeviceRow,
+          $$PairedDevicesTableFilterComposer,
+          $$PairedDevicesTableOrderingComposer,
+          $$PairedDevicesTableAnnotationComposer,
+          $$PairedDevicesTableCreateCompanionBuilder,
+          $$PairedDevicesTableUpdateCompanionBuilder,
+          (
+            PairedDeviceRow,
+            BaseReferences<_$AppDatabase, $PairedDevicesTable, PairedDeviceRow>,
+          ),
+          PairedDeviceRow,
+          PrefetchHooks Function()
+        > {
+  $$PairedDevicesTableTableManager(_$AppDatabase db, $PairedDevicesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PairedDevicesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PairedDevicesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PairedDevicesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> host = const Value.absent(),
+                Value<int> port = const Value.absent(),
+                Value<String> pairingCode = const Value.absent(),
+                Value<DateTime> pairedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PairedDevicesCompanion(
+                id: id,
+                name: name,
+                host: host,
+                port: port,
+                pairingCode: pairingCode,
+                pairedAt: pairedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String host,
+                required int port,
+                required String pairingCode,
+                required DateTime pairedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PairedDevicesCompanion.insert(
+                id: id,
+                name: name,
+                host: host,
+                port: port,
+                pairingCode: pairingCode,
+                pairedAt: pairedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PairedDevicesTable, PairedDeviceRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PairedDevicesTable,
+                    PairedDeviceRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PairedDevicesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PairedDevicesTable,
+      PairedDeviceRow,
+      $$PairedDevicesTableFilterComposer,
+      $$PairedDevicesTableOrderingComposer,
+      $$PairedDevicesTableAnnotationComposer,
+      $$PairedDevicesTableCreateCompanionBuilder,
+      $$PairedDevicesTableUpdateCompanionBuilder,
+      (
+        PairedDeviceRow,
+        BaseReferences<_$AppDatabase, $PairedDevicesTable, PairedDeviceRow>,
+      ),
+      PairedDeviceRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2336,4 +3562,8 @@ class $AppDatabaseManager {
       $$SettingsEntriesTableTableManager(_db, _db.settingsEntries);
   $$DownloadSegmentsTableTableManager get downloadSegments =>
       $$DownloadSegmentsTableTableManager(_db, _db.downloadSegments);
+  $$NearbyIdentitiesTableTableManager get nearbyIdentities =>
+      $$NearbyIdentitiesTableTableManager(_db, _db.nearbyIdentities);
+  $$PairedDevicesTableTableManager get pairedDevices =>
+      $$PairedDevicesTableTableManager(_db, _db.pairedDevices);
 }

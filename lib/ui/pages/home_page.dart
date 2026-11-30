@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/download_status.dart';
 import '../../domain/download_task.dart';
 import '../../download_controller.dart';
+import '../../nearby/nearby_controller.dart';
 import '../strings.dart';
 import '../theme.dart';
 import '../widgets/add_sheet.dart';
@@ -14,9 +15,10 @@ import 'settings_page.dart';
 enum TaskFilter { all, downloading, queued, completed, failed }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.controller});
+  const HomePage({super.key, required this.controller, this.nearby});
 
   final DownloadController controller;
+  final NearbyController? nearby;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -49,8 +51,10 @@ class _HomePageState extends State<HomePage> {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (context) =>
-                        SettingsPage(controller: widget.controller),
+                    builder: (context) => SettingsPage(
+                      controller: widget.controller,
+                      nearby: widget.nearby,
+                    ),
                   ),
                 );
               },
@@ -87,8 +91,7 @@ class _HomePageState extends State<HomePage> {
                       ? _EmptyDownloads(
                           message: nothingYet ? Fa.empty : Fa.filterEmpty,
                           hint: nothingYet ? Fa.emptyHint : null,
-                          onAdd: () =>
-                              showAddSheet(context, widget.controller),
+                          onAdd: () => showAddSheet(context, widget.controller),
                         )
                       : ListView.builder(
                           padding: const EdgeInsets.only(bottom: AppSpace.s16),
@@ -166,9 +169,8 @@ class _HomePageState extends State<HomePage> {
 
   void _missing() {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(Fa.missingFile)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text(Fa.missingFile)));
   }
 
   Future<void> _delete(DownloadTask task) async {

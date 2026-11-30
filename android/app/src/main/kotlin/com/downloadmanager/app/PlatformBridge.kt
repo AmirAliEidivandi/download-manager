@@ -89,6 +89,7 @@ class DownloadForegroundService : Service() {
 class PlatformBridge(private val activity: Activity) : MethodChannel.MethodCallHandler {
     private var pendingPermission: MethodChannel.Result? = null
     private var pendingPick: MethodChannel.Result? = null
+    private var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         try {
@@ -146,6 +147,10 @@ class PlatformBridge(private val activity: Activity) : MethodChannel.MethodCallH
                     activity.stopService(Intent(activity, DownloadForegroundService::class.java))
                     result.success(null)
                 }
+                "setMulticastLock" -> {
+                    setMulticastLock(call.arguments == true)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         } catch (error: DiskFullException) {
@@ -177,6 +182,20 @@ class PlatformBridge(private val activity: Activity) : MethodChannel.MethodCallH
         val granted = grantResults.isNotEmpty() &&
             grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
         pending?.success(granted)
+    }
+
+    private fun setMulticastLock(enabled: Boolean) {
+        val wifi = activity.applicationContext.getSystemService(Context.WIFI_SERVICE)
+            as? android.net.wifi.WifiManager ?: return
+        val lock = multicastLock ?: wifi.createMulticastLock("nearby-sync").also {
+            it.setReferenceCounted(false)
+            multicastLock = it
+        }
+        if (enabled) {
+            if (!lock.isHeld) lock.acquire()
+        } else if (lock.isHeld) {
+            lock.release()
+        }
     }
 
     private fun defaultLocation(): Map<String, String> {
