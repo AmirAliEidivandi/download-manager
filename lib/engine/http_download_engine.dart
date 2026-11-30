@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../domain/app_settings.dart';
+import '../domain/bandwidth_limiter.dart';
 import '../domain/download_errors.dart';
 import '../domain/download_segment.dart';
 import 'download_destination.dart';
@@ -86,6 +87,7 @@ class HttpDownloadEngine {
     int connections = 1,
     List<DownloadSegment> savedSegments = const [],
     Future<void> Function(List<DownloadSegment> segments)? onSegments,
+    BandwidthLimiter? limiter,
   }) async {
     if (url.scheme != 'http' && url.scheme != 'https') {
       return _failed(DownloadErrors.failed, bytes: 0);
@@ -113,6 +115,7 @@ class HttpDownloadEngine {
         shouldStop: shouldStop,
         onProgress: onProgress,
         onSegments: onSegments,
+        limiter: limiter,
       );
     }
     final wanted = clampConnections(connections);
@@ -125,6 +128,7 @@ class HttpDownloadEngine {
         lastModified: lastModified,
         shouldStop: shouldStop,
         onProgress: onProgress,
+        limiter: limiter,
       );
     }
     return _probeOrSegment(
@@ -137,6 +141,7 @@ class HttpDownloadEngine {
       shouldStop: shouldStop,
       onProgress: onProgress,
       onSegments: onSegments,
+      limiter: limiter,
     );
   }
 
@@ -152,6 +157,7 @@ class HttpDownloadEngine {
     String? lastModified,
     bool Function()? shouldStop,
     void Function(TransferProgress progress)? onProgress,
+    BandwidthLimiter? limiter,
   }) async {
     if (url.scheme != 'http' && url.scheme != 'https') {
       return _failed(DownloadErrors.failed, bytes: 0);
@@ -232,6 +238,11 @@ class HttpDownloadEngine {
         var stopped = false;
         try {
           await for (final chunk in response) {
+            if (shouldStop?.call() ?? false) {
+              stopped = true;
+              break;
+            }
+            await _pace(limiter, chunk.length);
             if (shouldStop?.call() ?? false) {
               stopped = true;
               break;
@@ -469,6 +480,7 @@ Future<EngineResult> _probeOrSegment({
   bool Function()? shouldStop,
   void Function(TransferProgress progress)? onProgress,
   Future<void> Function(List<DownloadSegment> segments)? onSegments,
+  BandwidthLimiter? limiter,
 }) async {
   final client = HttpClient();
   client.connectionTimeout = const Duration(seconds: 30);
@@ -506,6 +518,7 @@ Future<EngineResult> _probeOrSegment({
         writeStart: 0,
         shouldStop: shouldStop,
         onProgress: onProgress,
+        limiter: limiter,
       );
     }
     final span = _parseContentRange(
@@ -528,6 +541,7 @@ Future<EngineResult> _probeOrSegment({
         lastModified: headers.lastModified ?? lastModified,
         shouldStop: shouldStop,
         onProgress: onProgress,
+        limiter: limiter,
       );
     }
     var count = 0;
@@ -548,6 +562,7 @@ Future<EngineResult> _probeOrSegment({
         lastModified: headers.lastModified ?? lastModified,
         shouldStop: shouldStop,
         onProgress: onProgress,
+        limiter: limiter,
       );
     }
     final plan = _planSegments(span.total!, connections);
@@ -560,6 +575,7 @@ Future<EngineResult> _probeOrSegment({
         lastModified: headers.lastModified ?? lastModified,
         shouldStop: shouldStop,
         onProgress: onProgress,
+        limiter: limiter,
       );
     }
     return await _downloadSegments(
@@ -580,6 +596,7 @@ Future<EngineResult> _probeOrSegment({
       shouldStop: shouldStop,
       onProgress: onProgress,
       onSegments: onSegments,
+      limiter: limiter,
     );
   } on SocketException {
     return _failed(DownloadErrors.network, bytes: 0);
@@ -602,6 +619,7 @@ Future<EngineResult> _downloadOne({
   String? lastModified,
   bool Function()? shouldStop,
   void Function(TransferProgress progress)? onProgress,
+  BandwidthLimiter? limiter,
 }) {
   return HttpDownloadEngine().download(
     url: url,
@@ -612,6 +630,7 @@ Future<EngineResult> _downloadOne({
     shouldStop: shouldStop,
     onProgress: onProgress,
     connections: 1,
+    limiter: limiter,
   );
 }
 
@@ -626,6 +645,7 @@ Future<EngineResult> _downloadSegments({
   bool Function()? shouldStop,
   void Function(TransferProgress progress)? onProgress,
   Future<void> Function(List<DownloadSegment> segments)? onSegments,
+  BandwidthLimiter? limiter,
 }) async {
   final live = [for (final segment in segments) segment]
     ..sort((a, b) => a.index.compareTo(b.index));
@@ -684,6 +704,7 @@ Future<EngineResult> _downloadSegments({
             shouldStop: shouldStop,
             gate: gate,
             emit: emit,
+            limiter: limiter,
           ),
       ]);
       final received = live.fold<int>(
@@ -794,6 +815,7 @@ Future<EngineResult> _downloadSegments({
       lastModified: lastModified,
       shouldStop: shouldStop,
       onProgress: onProgress,
+      limiter: limiter,
     );
   }
   return result ??
@@ -833,6 +855,7 @@ Future<void> _pumpSegment({
   required bool Function()? shouldStop,
   required _SegmentGate gate,
   required void Function() emit,
+  BandwidthLimiter? limiter,
 }) async {
   final initial = segments[index];
   final length = initial.length;
@@ -912,6 +935,12 @@ Future<void> _pumpSegment({
         final room = length - written;
         if (room <= 0) break;
         final piece = chunk.length > room ? chunk.sublist(0, room) : chunk;
+        await _pace(limiter, piece.length);
+        if (gate.stop || gate.fallback || gate.error != null) break;
+        if (shouldStop?.call() ?? false) {
+          gate.stop = true;
+          break;
+        }
         try {
           await writer.add(piece);
         } on FileSystemException catch (error) {
@@ -951,6 +980,7 @@ Future<EngineResult> _consumeSingle({
   required int writeStart,
   bool Function()? shouldStop,
   void Function(TransferProgress progress)? onProgress,
+  BandwidthLimiter? limiter,
 }) async {
   final writer = await destination.openWriter(truncate: true);
   var received = writeStart;
@@ -958,6 +988,11 @@ Future<EngineResult> _consumeSingle({
   var stopped = false;
   try {
     await for (final chunk in response) {
+      if (shouldStop?.call() ?? false) {
+        stopped = true;
+        break;
+      }
+      await _pace(limiter, chunk.length);
       if (shouldStop?.call() ?? false) {
         stopped = true;
         break;
@@ -1099,6 +1134,11 @@ Future<HttpClientResponse> _sendBounded(
     }
   }
   return request.close();
+}
+
+Future<void> _pace(BandwidthLimiter? limiter, int bytes) {
+  if (limiter == null || bytes <= 0) return Future<void>.value();
+  return limiter.acquire(bytes);
 }
 
 bool _segmentValidatorsOk({

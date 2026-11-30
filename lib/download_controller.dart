@@ -8,7 +8,9 @@ import 'package:uuid/uuid.dart';
 import 'data/repositories.dart';
 import 'domain/add_candidates.dart';
 import 'domain/app_settings.dart';
+import 'domain/bandwidth_limiter.dart';
 import 'domain/byte_format.dart';
+import 'domain/category.dart';
 import 'domain/download_errors.dart';
 import 'domain/download_segment.dart';
 import 'domain/download_status.dart';
@@ -20,6 +22,7 @@ import 'domain/url_parser.dart';
 import 'engine/download_destination.dart';
 import 'engine/http_download_engine.dart';
 import 'platform/storage_gateway.dart';
+import 'ui/strings.dart';
 
 enum _StopReason { none, pause, cancel, quit }
 
@@ -50,9 +53,17 @@ class DownloadController extends ChangeNotifier {
   final QueueScheduler _scheduler;
   final Uuid _uuid;
   final SpeedEstimator _speed = SpeedEstimator();
+  final BandwidthLimiter bandwidth = BandwidthLimiter();
   final Map<String, _Job> _jobs = {};
 
   List<DownloadTask> tasks = [];
+  List<DownloadCategory> categories = const [
+    DownloadCategory(
+      id: defaultCategoryId,
+      name: defaultCategoryName,
+      sortOrder: 0,
+    ),
+  ];
   AppSettings settings = const AppSettings(
     maxConcurrent: AppSettings.defaultMaxConcurrent,
     saveLocator: null,
@@ -65,24 +76,40 @@ class DownloadController extends ChangeNotifier {
   bool get hasActiveDownload =>
       tasks.any((task) => task.status == DownloadStatus.downloading);
 
+  AppCopy get copy => AppCopy(settings.language);
+
+  String categoryName(String id) {
+    for (final category in categories) {
+      if (category.id == id) return category.name;
+    }
+    return defaultCategoryName;
+  }
+
   Future<void> syncPlatform() => _syncForeground();
 
   double? speedOf(String id) => _speed.bytesPerSecond(id, DateTime.now());
 
   String progressLabel(DownloadTask task) {
-    return formatProgress(task.bytesReceived, task.totalBytes);
+    return formatProgress(
+      task.bytesReceived,
+      task.totalBytes,
+      language: settings.language,
+    );
   }
 
   String? speedLabel(String id) {
     if (_find(id)?.status != DownloadStatus.downloading) return null;
     final speed = speedOf(id);
     if (speed == null) return null;
-    return formatSpeed(speed);
+    return formatSpeed(speed, language: settings.language);
   }
 
   Future<void> init() async {
+    await _tasks.ensureDefaultCategory();
     tasks = await _tasks.all();
+    categories = await _tasks.categories();
     settings = await _settingsRepository.load();
+    bandwidth.limitKbps = settings.speedLimitKbps;
     location = await _resolveLocation();
     final plan = _scheduler.reconcileStartup(
       tasks,
@@ -92,10 +119,12 @@ class DownloadController extends ChangeNotifier {
     await _apply(plan);
   }
 
-  Future<int> addUrls(List<String> urls) async {
+  Future<int> addUrls(List<String> urls, {String? categoryId}) async {
     final save = await _resolveLocation();
     final now = DateTime.now();
     final created = <DownloadTask>[];
+    final category = _knownCategory(categoryId);
+    var queueOrder = _nextQueueOrder();
     for (final url in urls) {
       if (!isHttpUrl(url)) continue;
       if (urlIsBlocked(url, tasks)) continue;
@@ -117,7 +146,10 @@ class DownloadController extends ChangeNotifier {
         errorMessage: null,
         createdAt: createdAt,
         updatedAt: createdAt,
+        categoryId: category,
+        queueOrder: queueOrder,
       );
+      queueOrder += 1;
       created.add(task);
       tasks = [...tasks, task];
     }
@@ -225,6 +257,90 @@ class DownloadController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setSpeedLimitKbps(int value) async {
+    final limit = clampSpeedKbps(value);
+    settings = settings.copyWith(speedLimitKbps: limit);
+    bandwidth.limitKbps = limit;
+    await _settingsRepository.save(settings);
+    notifyListeners();
+  }
+
+  Future<void> setLanguage(AppLanguage language) async {
+    if (settings.language == language) return;
+    settings = settings.copyWith(language: language);
+    await _settingsRepository.save(settings);
+    notifyListeners();
+  }
+
+  Future<bool> addCategory(String rawName) async {
+    final name = normalizeCategoryName(rawName);
+    if (name == null) return false;
+    if (categories.any((category) => category.name == name)) return false;
+    final order =
+        categories.fold<int>(
+          0,
+          (maxOrder, category) =>
+              category.sortOrder > maxOrder ? category.sortOrder : maxOrder,
+        ) +
+        1;
+    final added = await _tasks.insertCategory(
+      DownloadCategory(id: _uuid.v4(), name: name, sortOrder: order),
+    );
+    if (!added) return false;
+    categories = await _tasks.categories();
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> renameCategory(String id, String rawName) async {
+    final renamed = await _tasks.renameCategory(id, rawName);
+    if (!renamed) return false;
+    categories = await _tasks.categories();
+    notifyListeners();
+    return true;
+  }
+
+  Future<bool> deleteCategory(String id) async {
+    final removed = await _tasks.deleteCategory(id);
+    if (!removed) return false;
+    categories = await _tasks.categories();
+    tasks = [
+      for (final task in tasks)
+        if (task.categoryId == id)
+          task.copyWith(categoryId: defaultCategoryId)
+        else
+          task,
+    ];
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> setTaskCategory(String id, String categoryId) async {
+    final task = _find(id);
+    if (task == null) return;
+    if (!categories.any((category) => category.id == categoryId)) return;
+    if (task.categoryId == categoryId) return;
+    final updated = task.copyWith(
+      categoryId: categoryId,
+      updatedAt: DateTime.now(),
+    );
+    _replace(updated);
+    await _tasks.upsert(updated);
+    notifyListeners();
+  }
+
+  Future<void> reorderQueued(List<String> visibleOrder) async {
+    final updated = reorderQueuedTasks(tasks, visibleOrder);
+    final changed = <DownloadTask>[];
+    final previous = {for (final task in tasks) task.id: task.queueOrder};
+    tasks = updated;
+    for (final task in updated) {
+      if (previous[task.id] != task.queueOrder) changed.add(task);
+    }
+    notifyListeners();
+    if (changed.isNotEmpty) await _tasks.upsertAll(changed);
+  }
+
   Future<void> abortForExit() async {
     final jobs = _jobs.values.toList();
     for (final job in jobs) {
@@ -283,6 +399,7 @@ class DownloadController extends ChangeNotifier {
         lastModified: current.lastModified,
         connections: settings.connectionsPerFile,
         savedSegments: current.segments,
+        limiter: bandwidth,
         partialLength: () {
           final latest = _find(id) ?? current;
           return _storage.partialLength(latest.directory, latest.fileName);
@@ -500,6 +617,22 @@ class DownloadController extends ChangeNotifier {
     await _tasks.upsert(updated);
   }
 
+  String _knownCategory(String? categoryId) {
+    if (categoryId == null) return defaultCategoryId;
+    for (final category in categories) {
+      if (category.id == categoryId) return category.id;
+    }
+    return defaultCategoryId;
+  }
+
+  int _nextQueueOrder() {
+    var maxOrder = -1;
+    for (final task in tasks) {
+      if (task.queueOrder > maxOrder) maxOrder = task.queueOrder;
+    }
+    return maxOrder + 1;
+  }
+
   Future<SaveLocation> _resolveLocation() async {
     final saved = settings.saveLocator;
     if (saved != null && saved.isNotEmpty) {
@@ -545,7 +678,9 @@ class DownloadController extends ChangeNotifier {
         previous.lastModified != next.lastModified ||
         previous.totalBytes != next.totalBytes ||
         previous.resumable != next.resumable ||
-        previous.directory != next.directory;
+        previous.directory != next.directory ||
+        previous.categoryId != next.categoryId ||
+        previous.queueOrder != next.queueOrder;
   }
 
   @override

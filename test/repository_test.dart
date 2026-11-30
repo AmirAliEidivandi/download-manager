@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:download_manager/data/database.dart';
 import 'package:download_manager/data/repositories.dart';
 import 'package:download_manager/domain/app_settings.dart';
+import 'package:download_manager/domain/category.dart';
 import 'package:download_manager/domain/download_segment.dart';
 import 'package:download_manager/domain/download_status.dart';
 import 'package:download_manager/domain/download_task.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 void main() {
   test(
@@ -41,6 +46,8 @@ void main() {
           connectionsPerFile: 6,
           saveLocator: 'path:D:/Files',
           saveLabel: 'D:/Files',
+          speedLimitKbps: 256,
+          language: AppLanguage.en,
         ),
       );
 
@@ -59,7 +66,134 @@ void main() {
       expect(config.maxConcurrent, 2);
       expect(config.connectionsPerFile, 6);
       expect(config.saveLocator, 'path:D:/Files');
+      expect(config.speedLimitKbps, 256);
+      expect(config.language, AppLanguage.en);
       await database.close();
     },
   );
+
+  test(
+    'categories persist and deletion returns downloads to general',
+    () async {
+      final database = AppDatabase.memory();
+      final tasks = TaskRepository(database);
+      await tasks.ensureDefaultCategory();
+      expect(
+        await tasks.insertCategory(
+          const DownloadCategory(id: 'work', name: 'کار', sortOrder: 1),
+        ),
+        isTrue,
+      );
+      expect(
+        await tasks.insertCategory(
+          const DownloadCategory(id: 'dup', name: 'کار', sortOrder: 2),
+        ),
+        isFalse,
+      );
+      expect(await tasks.deleteCategory(defaultCategoryId), isFalse);
+      final created = DateTime.utc(2026, 11, 29, 8);
+      await tasks.upsert(
+        DownloadTask(
+          id: 'task-1',
+          url: 'https://example.com/a.zip',
+          fileName: 'a.zip',
+          directory: 'path:C:/Downloads',
+          status: DownloadStatus.queued,
+          bytesReceived: 0,
+          totalBytes: null,
+          etag: null,
+          lastModified: null,
+          resumable: false,
+          errorMessage: null,
+          createdAt: created,
+          updatedAt: created,
+          categoryId: 'work',
+          queueOrder: 4,
+        ),
+      );
+      expect(await tasks.deleteCategory('work'), isTrue);
+      final stored = await TaskRepository(database).all();
+      expect(stored.single.categoryId, defaultCategoryId);
+      expect(stored.single.queueOrder, 4);
+      final categories = await TaskRepository(database).categories();
+      expect(categories.map((item) => item.id), [defaultCategoryId]);
+      expect(await tasks.renameCategory(defaultCategoryId, 'عمومی'), isTrue);
+      await database.close();
+    },
+  );
+
+  test('a version 2 database gains speed, language, categories, and order', () async {
+    final file = File(
+      '${Directory.systemTemp.path}/dm_v2_${DateTime.now().microsecondsSinceEpoch}.sqlite',
+    );
+    final raw = sqlite3.open(file.path);
+    raw.execute('PRAGMA user_version = 2');
+    raw.execute('''
+      CREATE TABLE download_tasks (
+        id TEXT NOT NULL PRIMARY KEY,
+        url TEXT NOT NULL,
+        file_name TEXT NOT NULL,
+        directory TEXT NOT NULL,
+        status TEXT NOT NULL,
+        bytes_received INTEGER NOT NULL DEFAULT 0,
+        total_bytes INTEGER,
+        etag TEXT,
+        last_modified TEXT,
+        resumable INTEGER NOT NULL DEFAULT 0 CHECK ("resumable" IN (0, 1)),
+        error_message TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    raw.execute('''
+      CREATE TABLE settings_entries (
+        id INTEGER NOT NULL PRIMARY KEY,
+        max_concurrent INTEGER NOT NULL DEFAULT 3,
+        connections_per_file INTEGER NOT NULL DEFAULT 4,
+        save_locator TEXT,
+        save_label TEXT
+      )
+    ''');
+    raw.execute('''
+      CREATE TABLE download_segments (
+        task_id TEXT NOT NULL,
+        segment_index INTEGER NOT NULL,
+        range_start INTEGER NOT NULL,
+        range_end INTEGER NOT NULL,
+        bytes_written INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (task_id, segment_index)
+      )
+    ''');
+    final created = DateTime.utc(2026, 1, 2).millisecondsSinceEpoch ~/ 1000;
+    raw.execute('''
+      INSERT INTO download_tasks (
+        id, url, file_name, directory, status, bytes_received, total_bytes,
+        etag, last_modified, resumable, error_message, created_at, updated_at
+      ) VALUES (
+        'old', 'https://example.com/old.bin', 'old.bin', 'path:C:/Downloads',
+        'queued', 3, 9, NULL, NULL, 0, NULL, $created, $created
+      )
+    ''');
+    raw.execute('''
+      INSERT INTO settings_entries (
+        id, max_concurrent, connections_per_file, save_locator, save_label
+      ) VALUES (1, 2, 5, 'path:D:/Files', 'D:/Files')
+    ''');
+    raw.close();
+
+    final database = AppDatabase(NativeDatabase(file));
+    final stored = await TaskRepository(database).all();
+    final config = await SettingsRepository(database).load();
+    final categories = await TaskRepository(database).categories();
+    expect(stored.single.categoryId, defaultCategoryId);
+    expect(stored.single.queueOrder, 0);
+    expect(stored.single.bytesReceived, 3);
+    expect(config.maxConcurrent, 2);
+    expect(config.connectionsPerFile, 5);
+    expect(config.speedLimitKbps, 0);
+    expect(config.language, AppLanguage.fa);
+    expect(categories.single.name, defaultCategoryName);
+    await database.close();
+    if (await file.exists()) await file.delete();
+  });
 }

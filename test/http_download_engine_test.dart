@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:download_manager/domain/bandwidth_limiter.dart';
 import 'package:download_manager/domain/download_errors.dart';
 import 'package:download_manager/engine/download_destination.dart';
 import 'package:download_manager/engine/http_download_engine.dart';
@@ -324,6 +325,58 @@ void main() {
     expect(await file('missing-range.bin').exists(), isFalse);
     expect(await destination.partialFile.exists(), isFalse);
   });
+
+  test('a speed budget is applied to a single response', () async {
+    final body = 'hello-download'.codeUnits;
+    final server = await _serve((request) async {
+      request.response.contentLength = body.length;
+      request.response.add(body);
+      await request.response.close();
+    });
+    addTearDown(server.close);
+    final limiter = _RecordingLimiter();
+    final destination = FileDownloadDestination(file('paced.bin'));
+    final result = await engine.download(
+      url: server.url,
+      partialLength: destination.partialLength,
+      openDestination: (headers, {required bool append}) async => destination,
+      limiter: limiter,
+    );
+    expect(result.completed, isTrue);
+    expect(
+      limiter.taken.fold<int>(0, (sum, bytes) => sum + bytes),
+      body.length,
+    );
+  });
+
+  test('segmented downloads share the same speed budget', () async {
+    final body = _bytes(segmentedMinimumBytes);
+    final server = await _serve((request) => _writeRange(request, body));
+    addTearDown(server.close);
+    final limiter = _RecordingLimiter();
+    final destination = FileDownloadDestination(file('paced-segments.bin'));
+    final result = await engine.download(
+      url: server.url,
+      connections: 2,
+      partialLength: destination.partialLength,
+      openDestination: (headers, {required bool append}) async => destination,
+      limiter: limiter,
+    );
+    expect(result.completed, isTrue);
+    expect(
+      limiter.taken.fold<int>(0, (sum, bytes) => sum + bytes),
+      body.length,
+    );
+  });
+}
+
+class _RecordingLimiter extends BandwidthLimiter {
+  final taken = <int>[];
+
+  @override
+  Future<void> acquire(int bytes) async {
+    taken.add(bytes);
+  }
 }
 
 Future<_Probe> _serve(Future<void> Function(HttpRequest request) handle) async {

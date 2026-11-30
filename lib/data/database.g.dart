@@ -127,6 +127,30 @@ class $DownloadTasksTable extends DownloadTasks
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(defaultCategoryId),
+  );
+  static const VerificationMeta _queueOrderMeta = const VerificationMeta(
+    'queueOrder',
+  );
+  @override
+  late final GeneratedColumn<int> queueOrder = GeneratedColumn<int>(
+    'queue_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -162,6 +186,8 @@ class $DownloadTasksTable extends DownloadTasks
     lastModified,
     resumable,
     errorMessage,
+    categoryId,
+    queueOrder,
     createdAt,
     updatedAt,
   ];
@@ -259,6 +285,18 @@ class $DownloadTasksTable extends DownloadTasks
         ),
       );
     }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('queue_order')) {
+      context.handle(
+        _queueOrderMeta,
+        queueOrder.isAcceptableOrUnknown(data['queue_order']!, _queueOrderMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -328,6 +366,14 @@ class $DownloadTasksTable extends DownloadTasks
         DriftSqlType.string,
         data['${effectivePrefix}error_message'],
       ),
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      )!,
+      queueOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}queue_order'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -357,6 +403,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
   final String? lastModified;
   final bool resumable;
   final String? errorMessage;
+  final String categoryId;
+  final int queueOrder;
   final DateTime createdAt;
   final DateTime updatedAt;
   const TaskRow({
@@ -371,6 +419,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     this.lastModified,
     required this.resumable,
     this.errorMessage,
+    required this.categoryId,
+    required this.queueOrder,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -396,6 +446,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     if (!nullToAbsent || errorMessage != null) {
       map['error_message'] = Variable<String>(errorMessage);
     }
+    map['category_id'] = Variable<String>(categoryId);
+    map['queue_order'] = Variable<int>(queueOrder);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -420,6 +472,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       errorMessage: errorMessage == null && nullToAbsent
           ? const Value.absent()
           : Value(errorMessage),
+      categoryId: Value(categoryId),
+      queueOrder: Value(queueOrder),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -442,6 +496,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       lastModified: serializer.fromJson<String?>(json['lastModified']),
       resumable: serializer.fromJson<bool>(json['resumable']),
       errorMessage: serializer.fromJson<String?>(json['errorMessage']),
+      categoryId: serializer.fromJson<String>(json['categoryId']),
+      queueOrder: serializer.fromJson<int>(json['queueOrder']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -461,6 +517,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       'lastModified': serializer.toJson<String?>(lastModified),
       'resumable': serializer.toJson<bool>(resumable),
       'errorMessage': serializer.toJson<String?>(errorMessage),
+      'categoryId': serializer.toJson<String>(categoryId),
+      'queueOrder': serializer.toJson<int>(queueOrder),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -478,6 +536,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     Value<String?> lastModified = const Value.absent(),
     bool? resumable,
     Value<String?> errorMessage = const Value.absent(),
+    String? categoryId,
+    int? queueOrder,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => TaskRow(
@@ -492,6 +552,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     lastModified: lastModified.present ? lastModified.value : this.lastModified,
     resumable: resumable ?? this.resumable,
     errorMessage: errorMessage.present ? errorMessage.value : this.errorMessage,
+    categoryId: categoryId ?? this.categoryId,
+    queueOrder: queueOrder ?? this.queueOrder,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -516,6 +578,12 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       errorMessage: data.errorMessage.present
           ? data.errorMessage.value
           : this.errorMessage,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      queueOrder: data.queueOrder.present
+          ? data.queueOrder.value
+          : this.queueOrder,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -535,6 +603,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           ..write('lastModified: $lastModified, ')
           ..write('resumable: $resumable, ')
           ..write('errorMessage: $errorMessage, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('queueOrder: $queueOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -554,6 +624,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     lastModified,
     resumable,
     errorMessage,
+    categoryId,
+    queueOrder,
     createdAt,
     updatedAt,
   );
@@ -572,6 +644,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           other.lastModified == this.lastModified &&
           other.resumable == this.resumable &&
           other.errorMessage == this.errorMessage &&
+          other.categoryId == this.categoryId &&
+          other.queueOrder == this.queueOrder &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -588,6 +662,8 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
   final Value<String?> lastModified;
   final Value<bool> resumable;
   final Value<String?> errorMessage;
+  final Value<String> categoryId;
+  final Value<int> queueOrder;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<int> rowid;
@@ -603,6 +679,8 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
     this.lastModified = const Value.absent(),
     this.resumable = const Value.absent(),
     this.errorMessage = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.queueOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -619,6 +697,8 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
     this.lastModified = const Value.absent(),
     this.resumable = const Value.absent(),
     this.errorMessage = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.queueOrder = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
     this.rowid = const Value.absent(),
@@ -641,6 +721,8 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
     Expression<String>? lastModified,
     Expression<bool>? resumable,
     Expression<String>? errorMessage,
+    Expression<String>? categoryId,
+    Expression<int>? queueOrder,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<int>? rowid,
@@ -657,6 +739,8 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
       if (lastModified != null) 'last_modified': lastModified,
       if (resumable != null) 'resumable': resumable,
       if (errorMessage != null) 'error_message': errorMessage,
+      if (categoryId != null) 'category_id': categoryId,
+      if (queueOrder != null) 'queue_order': queueOrder,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -675,6 +759,8 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
     Value<String?>? lastModified,
     Value<bool>? resumable,
     Value<String?>? errorMessage,
+    Value<String>? categoryId,
+    Value<int>? queueOrder,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<int>? rowid,
@@ -691,6 +777,8 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
       lastModified: lastModified ?? this.lastModified,
       resumable: resumable ?? this.resumable,
       errorMessage: errorMessage ?? this.errorMessage,
+      categoryId: categoryId ?? this.categoryId,
+      queueOrder: queueOrder ?? this.queueOrder,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -733,6 +821,12 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
     if (errorMessage.present) {
       map['error_message'] = Variable<String>(errorMessage.value);
     }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (queueOrder.present) {
+      map['queue_order'] = Variable<int>(queueOrder.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -759,6 +853,8 @@ class DownloadTasksCompanion extends UpdateCompanion<TaskRow> {
           ..write('lastModified: $lastModified, ')
           ..write('resumable: $resumable, ')
           ..write('errorMessage: $errorMessage, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('queueOrder: $queueOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -827,6 +923,30 @@ class $SettingsEntriesTable extends SettingsEntries
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _speedLimitKbpsMeta = const VerificationMeta(
+    'speedLimitKbps',
+  );
+  @override
+  late final GeneratedColumn<int> speedLimitKbps = GeneratedColumn<int>(
+    'speed_limit_kbps',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _languageMeta = const VerificationMeta(
+    'language',
+  );
+  @override
+  late final GeneratedColumn<String> language = GeneratedColumn<String>(
+    'language',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('fa'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -834,6 +954,8 @@ class $SettingsEntriesTable extends SettingsEntries
     connectionsPerFile,
     saveLocator,
     saveLabel,
+    speedLimitKbps,
+    language,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -883,6 +1005,21 @@ class $SettingsEntriesTable extends SettingsEntries
         saveLabel.isAcceptableOrUnknown(data['save_label']!, _saveLabelMeta),
       );
     }
+    if (data.containsKey('speed_limit_kbps')) {
+      context.handle(
+        _speedLimitKbpsMeta,
+        speedLimitKbps.isAcceptableOrUnknown(
+          data['speed_limit_kbps']!,
+          _speedLimitKbpsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('language')) {
+      context.handle(
+        _languageMeta,
+        language.isAcceptableOrUnknown(data['language']!, _languageMeta),
+      );
+    }
     return context;
   }
 
@@ -912,6 +1049,14 @@ class $SettingsEntriesTable extends SettingsEntries
         DriftSqlType.string,
         data['${effectivePrefix}save_label'],
       ),
+      speedLimitKbps: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}speed_limit_kbps'],
+      )!,
+      language: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}language'],
+      )!,
     );
   }
 
@@ -927,12 +1072,16 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
   final int connectionsPerFile;
   final String? saveLocator;
   final String? saveLabel;
+  final int speedLimitKbps;
+  final String language;
   const SettingsRow({
     required this.id,
     required this.maxConcurrent,
     required this.connectionsPerFile,
     this.saveLocator,
     this.saveLabel,
+    required this.speedLimitKbps,
+    required this.language,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -946,6 +1095,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     if (!nullToAbsent || saveLabel != null) {
       map['save_label'] = Variable<String>(saveLabel);
     }
+    map['speed_limit_kbps'] = Variable<int>(speedLimitKbps);
+    map['language'] = Variable<String>(language);
     return map;
   }
 
@@ -960,6 +1111,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       saveLabel: saveLabel == null && nullToAbsent
           ? const Value.absent()
           : Value(saveLabel),
+      speedLimitKbps: Value(speedLimitKbps),
+      language: Value(language),
     );
   }
 
@@ -974,6 +1127,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       connectionsPerFile: serializer.fromJson<int>(json['connectionsPerFile']),
       saveLocator: serializer.fromJson<String?>(json['saveLocator']),
       saveLabel: serializer.fromJson<String?>(json['saveLabel']),
+      speedLimitKbps: serializer.fromJson<int>(json['speedLimitKbps']),
+      language: serializer.fromJson<String>(json['language']),
     );
   }
   @override
@@ -985,6 +1140,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
       'connectionsPerFile': serializer.toJson<int>(connectionsPerFile),
       'saveLocator': serializer.toJson<String?>(saveLocator),
       'saveLabel': serializer.toJson<String?>(saveLabel),
+      'speedLimitKbps': serializer.toJson<int>(speedLimitKbps),
+      'language': serializer.toJson<String>(language),
     };
   }
 
@@ -994,12 +1151,16 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     int? connectionsPerFile,
     Value<String?> saveLocator = const Value.absent(),
     Value<String?> saveLabel = const Value.absent(),
+    int? speedLimitKbps,
+    String? language,
   }) => SettingsRow(
     id: id ?? this.id,
     maxConcurrent: maxConcurrent ?? this.maxConcurrent,
     connectionsPerFile: connectionsPerFile ?? this.connectionsPerFile,
     saveLocator: saveLocator.present ? saveLocator.value : this.saveLocator,
     saveLabel: saveLabel.present ? saveLabel.value : this.saveLabel,
+    speedLimitKbps: speedLimitKbps ?? this.speedLimitKbps,
+    language: language ?? this.language,
   );
   SettingsRow copyWithCompanion(SettingsEntriesCompanion data) {
     return SettingsRow(
@@ -1014,6 +1175,10 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ? data.saveLocator.value
           : this.saveLocator,
       saveLabel: data.saveLabel.present ? data.saveLabel.value : this.saveLabel,
+      speedLimitKbps: data.speedLimitKbps.present
+          ? data.speedLimitKbps.value
+          : this.speedLimitKbps,
+      language: data.language.present ? data.language.value : this.language,
     );
   }
 
@@ -1024,7 +1189,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           ..write('maxConcurrent: $maxConcurrent, ')
           ..write('connectionsPerFile: $connectionsPerFile, ')
           ..write('saveLocator: $saveLocator, ')
-          ..write('saveLabel: $saveLabel')
+          ..write('saveLabel: $saveLabel, ')
+          ..write('speedLimitKbps: $speedLimitKbps, ')
+          ..write('language: $language')
           ..write(')'))
         .toString();
   }
@@ -1036,6 +1203,8 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
     connectionsPerFile,
     saveLocator,
     saveLabel,
+    speedLimitKbps,
+    language,
   );
   @override
   bool operator ==(Object other) =>
@@ -1045,7 +1214,9 @@ class SettingsRow extends DataClass implements Insertable<SettingsRow> {
           other.maxConcurrent == this.maxConcurrent &&
           other.connectionsPerFile == this.connectionsPerFile &&
           other.saveLocator == this.saveLocator &&
-          other.saveLabel == this.saveLabel);
+          other.saveLabel == this.saveLabel &&
+          other.speedLimitKbps == this.speedLimitKbps &&
+          other.language == this.language);
 }
 
 class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
@@ -1054,12 +1225,16 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
   final Value<int> connectionsPerFile;
   final Value<String?> saveLocator;
   final Value<String?> saveLabel;
+  final Value<int> speedLimitKbps;
+  final Value<String> language;
   const SettingsEntriesCompanion({
     this.id = const Value.absent(),
     this.maxConcurrent = const Value.absent(),
     this.connectionsPerFile = const Value.absent(),
     this.saveLocator = const Value.absent(),
     this.saveLabel = const Value.absent(),
+    this.speedLimitKbps = const Value.absent(),
+    this.language = const Value.absent(),
   });
   SettingsEntriesCompanion.insert({
     this.id = const Value.absent(),
@@ -1067,6 +1242,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     this.connectionsPerFile = const Value.absent(),
     this.saveLocator = const Value.absent(),
     this.saveLabel = const Value.absent(),
+    this.speedLimitKbps = const Value.absent(),
+    this.language = const Value.absent(),
   });
   static Insertable<SettingsRow> custom({
     Expression<int>? id,
@@ -1074,6 +1251,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     Expression<int>? connectionsPerFile,
     Expression<String>? saveLocator,
     Expression<String>? saveLabel,
+    Expression<int>? speedLimitKbps,
+    Expression<String>? language,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1082,6 +1261,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
         'connections_per_file': connectionsPerFile,
       if (saveLocator != null) 'save_locator': saveLocator,
       if (saveLabel != null) 'save_label': saveLabel,
+      if (speedLimitKbps != null) 'speed_limit_kbps': speedLimitKbps,
+      if (language != null) 'language': language,
     });
   }
 
@@ -1091,6 +1272,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     Value<int>? connectionsPerFile,
     Value<String?>? saveLocator,
     Value<String?>? saveLabel,
+    Value<int>? speedLimitKbps,
+    Value<String>? language,
   }) {
     return SettingsEntriesCompanion(
       id: id ?? this.id,
@@ -1098,6 +1281,8 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
       connectionsPerFile: connectionsPerFile ?? this.connectionsPerFile,
       saveLocator: saveLocator ?? this.saveLocator,
       saveLabel: saveLabel ?? this.saveLabel,
+      speedLimitKbps: speedLimitKbps ?? this.speedLimitKbps,
+      language: language ?? this.language,
     );
   }
 
@@ -1119,6 +1304,12 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
     if (saveLabel.present) {
       map['save_label'] = Variable<String>(saveLabel.value);
     }
+    if (speedLimitKbps.present) {
+      map['speed_limit_kbps'] = Variable<int>(speedLimitKbps.value);
+    }
+    if (language.present) {
+      map['language'] = Variable<String>(language.value);
+    }
     return map;
   }
 
@@ -1129,7 +1320,9 @@ class SettingsEntriesCompanion extends UpdateCompanion<SettingsRow> {
           ..write('maxConcurrent: $maxConcurrent, ')
           ..write('connectionsPerFile: $connectionsPerFile, ')
           ..write('saveLocator: $saveLocator, ')
-          ..write('saveLabel: $saveLabel')
+          ..write('saveLabel: $saveLabel, ')
+          ..write('speedLimitKbps: $speedLimitKbps, ')
+          ..write('language: $language')
           ..write(')'))
         .toString();
   }
@@ -1511,6 +1704,263 @@ class DownloadSegmentsCompanion extends UpdateCompanion<SegmentRow> {
   }
 }
 
+class $CategoriesTable extends Categories
+    with TableInfo<$CategoriesTable, CategoryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CategoriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, name, sortOrder];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'categories';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CategoryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CategoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CategoryRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+    );
+  }
+
+  @override
+  $CategoriesTable createAlias(String alias) {
+    return $CategoriesTable(attachedDatabase, alias);
+  }
+}
+
+class CategoryRow extends DataClass implements Insertable<CategoryRow> {
+  final String id;
+  final String name;
+  final int sortOrder;
+  const CategoryRow({
+    required this.id,
+    required this.name,
+    required this.sortOrder,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['sort_order'] = Variable<int>(sortOrder);
+    return map;
+  }
+
+  CategoriesCompanion toCompanion(bool nullToAbsent) {
+    return CategoriesCompanion(
+      id: Value(id),
+      name: Value(name),
+      sortOrder: Value(sortOrder),
+    );
+  }
+
+  factory CategoryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CategoryRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+    };
+  }
+
+  CategoryRow copyWith({String? id, String? name, int? sortOrder}) =>
+      CategoryRow(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        sortOrder: sortOrder ?? this.sortOrder,
+      );
+  CategoryRow copyWithCompanion(CategoriesCompanion data) {
+    return CategoryRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoryRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('sortOrder: $sortOrder')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, sortOrder);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CategoryRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.sortOrder == this.sortOrder);
+}
+
+class CategoriesCompanion extends UpdateCompanion<CategoryRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<int> sortOrder;
+  final Value<int> rowid;
+  const CategoriesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CategoriesCompanion.insert({
+    required String id,
+    required String name,
+    this.sortOrder = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name);
+  static Insertable<CategoryRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<int>? sortOrder,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CategoriesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<int>? sortOrder,
+    Value<int>? rowid,
+  }) {
+    return CategoriesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      sortOrder: sortOrder ?? this.sortOrder,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CategoriesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -1521,6 +1971,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DownloadSegmentsTable downloadSegments = $DownloadSegmentsTable(
     this,
   );
+  late final $CategoriesTable categories = $CategoriesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1529,6 +1980,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     downloadTasks,
     settingsEntries,
     downloadSegments,
+    categories,
   ];
 }
 
@@ -1545,6 +1997,8 @@ typedef $$DownloadTasksTableCreateCompanionBuilder =
       Value<String?> lastModified,
       Value<bool> resumable,
       Value<String?> errorMessage,
+      Value<String> categoryId,
+      Value<int> queueOrder,
       required DateTime createdAt,
       required DateTime updatedAt,
       Value<int> rowid,
@@ -1562,6 +2016,8 @@ typedef $$DownloadTasksTableUpdateCompanionBuilder =
       Value<String?> lastModified,
       Value<bool> resumable,
       Value<String?> errorMessage,
+      Value<String> categoryId,
+      Value<int> queueOrder,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<int> rowid,
@@ -1628,6 +2084,16 @@ class $$DownloadTasksTableFilterComposer
 
   ColumnFilters<String> get errorMessage => $composableBuilder(
     column: $table.errorMessage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get queueOrder => $composableBuilder(
+    column: $table.queueOrder,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1706,6 +2172,16 @@ class $$DownloadTasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get queueOrder => $composableBuilder(
+    column: $table.queueOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -1767,6 +2243,16 @@ class $$DownloadTasksTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get queueOrder => $composableBuilder(
+    column: $table.queueOrder,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -1816,6 +2302,8 @@ class $$DownloadTasksTableTableManager
                 Value<String?> lastModified = const Value.absent(),
                 Value<bool> resumable = const Value.absent(),
                 Value<String?> errorMessage = const Value.absent(),
+                Value<String> categoryId = const Value.absent(),
+                Value<int> queueOrder = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -1831,6 +2319,8 @@ class $$DownloadTasksTableTableManager
                 lastModified: lastModified,
                 resumable: resumable,
                 errorMessage: errorMessage,
+                categoryId: categoryId,
+                queueOrder: queueOrder,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -1848,6 +2338,8 @@ class $$DownloadTasksTableTableManager
                 Value<String?> lastModified = const Value.absent(),
                 Value<bool> resumable = const Value.absent(),
                 Value<String?> errorMessage = const Value.absent(),
+                Value<String> categoryId = const Value.absent(),
+                Value<int> queueOrder = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -1863,6 +2355,8 @@ class $$DownloadTasksTableTableManager
                 lastModified: lastModified,
                 resumable: resumable,
                 errorMessage: errorMessage,
+                categoryId: categoryId,
+                queueOrder: queueOrder,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -1905,6 +2399,8 @@ typedef $$SettingsEntriesTableCreateCompanionBuilder =
       Value<int> connectionsPerFile,
       Value<String?> saveLocator,
       Value<String?> saveLabel,
+      Value<int> speedLimitKbps,
+      Value<String> language,
     });
 typedef $$SettingsEntriesTableUpdateCompanionBuilder =
     SettingsEntriesCompanion Function({
@@ -1913,6 +2409,8 @@ typedef $$SettingsEntriesTableUpdateCompanionBuilder =
       Value<int> connectionsPerFile,
       Value<String?> saveLocator,
       Value<String?> saveLabel,
+      Value<int> speedLimitKbps,
+      Value<String> language,
     });
 
 class $$SettingsEntriesTableFilterComposer
@@ -1946,6 +2444,16 @@ class $$SettingsEntriesTableFilterComposer
 
   ColumnFilters<String> get saveLabel => $composableBuilder(
     column: $table.saveLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get speedLimitKbps => $composableBuilder(
+    column: $table.speedLimitKbps,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get language => $composableBuilder(
+    column: $table.language,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1983,6 +2491,16 @@ class $$SettingsEntriesTableOrderingComposer
     column: $table.saveLabel,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get speedLimitKbps => $composableBuilder(
+    column: $table.speedLimitKbps,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get language => $composableBuilder(
+    column: $table.language,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsEntriesTableAnnotationComposer
@@ -2014,6 +2532,14 @@ class $$SettingsEntriesTableAnnotationComposer
 
   GeneratedColumn<String> get saveLabel =>
       $composableBuilder(column: $table.saveLabel, builder: (column) => column);
+
+  GeneratedColumn<int> get speedLimitKbps => $composableBuilder(
+    column: $table.speedLimitKbps,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get language =>
+      $composableBuilder(column: $table.language, builder: (column) => column);
 }
 
 class $$SettingsEntriesTableTableManager
@@ -2054,12 +2580,16 @@ class $$SettingsEntriesTableTableManager
                 Value<int> connectionsPerFile = const Value.absent(),
                 Value<String?> saveLocator = const Value.absent(),
                 Value<String?> saveLabel = const Value.absent(),
+                Value<int> speedLimitKbps = const Value.absent(),
+                Value<String> language = const Value.absent(),
               }) => SettingsEntriesCompanion(
                 id: id,
                 maxConcurrent: maxConcurrent,
                 connectionsPerFile: connectionsPerFile,
                 saveLocator: saveLocator,
                 saveLabel: saveLabel,
+                speedLimitKbps: speedLimitKbps,
+                language: language,
               ),
           createCompanionCallback:
               ({
@@ -2068,12 +2598,16 @@ class $$SettingsEntriesTableTableManager
                 Value<int> connectionsPerFile = const Value.absent(),
                 Value<String?> saveLocator = const Value.absent(),
                 Value<String?> saveLabel = const Value.absent(),
+                Value<int> speedLimitKbps = const Value.absent(),
+                Value<String> language = const Value.absent(),
               }) => SettingsEntriesCompanion.insert(
                 id: id,
                 maxConcurrent: maxConcurrent,
                 connectionsPerFile: connectionsPerFile,
                 saveLocator: saveLocator,
                 saveLabel: saveLabel,
+                speedLimitKbps: speedLimitKbps,
+                language: language,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -2326,6 +2860,175 @@ typedef $$DownloadSegmentsTableProcessedTableManager =
       SegmentRow,
       PrefetchHooks Function()
     >;
+typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
+  required String id,
+  required String name,
+  Value<int> sortOrder,
+  Value<int> rowid,
+});
+typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<int> sortOrder,
+  Value<int> rowid,
+});
+
+class $$CategoriesTableFilterComposer
+    extends Composer<_$AppDatabase, $CategoriesTable> {
+  $$CategoriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CategoriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CategoriesTable> {
+  $$CategoriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CategoriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CategoriesTable> {
+  $$CategoriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+}
+
+class $$CategoriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CategoriesTable,
+          CategoryRow,
+          $$CategoriesTableFilterComposer,
+          $$CategoriesTableOrderingComposer,
+          $$CategoriesTableAnnotationComposer,
+          $$CategoriesTableCreateCompanionBuilder,
+          $$CategoriesTableUpdateCompanionBuilder,
+          (
+            CategoryRow,
+            BaseReferences<_$AppDatabase, $CategoriesTable, CategoryRow>,
+          ),
+          CategoryRow,
+          PrefetchHooks Function()
+        > {
+  $$CategoriesTableTableManager(_$AppDatabase db, $CategoriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CategoriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CategoriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CategoriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CategoriesCompanion(
+                id: id,
+                name: name,
+                sortOrder: sortOrder,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                Value<int> sortOrder = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CategoriesCompanion.insert(
+                id: id,
+                name: name,
+                sortOrder: sortOrder,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CategoriesTable, CategoryRow>(table),
+                  BaseReferences<_$AppDatabase, $CategoriesTable, CategoryRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CategoriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CategoriesTable,
+      CategoryRow,
+      $$CategoriesTableFilterComposer,
+      $$CategoriesTableOrderingComposer,
+      $$CategoriesTableAnnotationComposer,
+      $$CategoriesTableCreateCompanionBuilder,
+      $$CategoriesTableUpdateCompanionBuilder,
+      (
+        CategoryRow,
+        BaseReferences<_$AppDatabase, $CategoriesTable, CategoryRow>,
+      ),
+      CategoryRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2336,4 +3039,6 @@ class $AppDatabaseManager {
       $$SettingsEntriesTableTableManager(_db, _db.settingsEntries);
   $$DownloadSegmentsTableTableManager get downloadSegments =>
       $$DownloadSegmentsTableTableManager(_db, _db.downloadSegments);
+  $$CategoriesTableTableManager get categories =>
+      $$CategoriesTableTableManager(_db, _db.categories);
 }

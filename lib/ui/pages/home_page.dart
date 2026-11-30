@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/download_status.dart';
 import '../../domain/download_task.dart';
+import '../../domain/queue_scheduler.dart';
 import '../../download_controller.dart';
 import '../strings.dart';
 import '../theme.dart';
@@ -24,12 +27,14 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   TaskFilter _filter = TaskFilter.all;
+  String? _categoryId;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: widget.controller,
       builder: (context, _) {
+        final copy = widget.controller.copy;
         final tasks = widget.controller.tasks;
         final visible = _visible(tasks);
         final gutter = pageGutter(context);
@@ -37,15 +42,15 @@ class _HomePageState extends State<HomePage> {
           (task) => task.status != DownloadStatus.canceled,
         );
         return AppScaffold(
-          title: const Text(Fa.appName),
+          title: Text(copy.appName),
           actions: [
             IconButton(
-              tooltip: Fa.add,
+              tooltip: copy.add,
               onPressed: () => showAddSheet(context, widget.controller),
               icon: const Icon(Icons.add),
             ),
             IconButton(
-              tooltip: Fa.settings,
+              tooltip: copy.settings,
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -74,9 +79,35 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       for (final filter in TaskFilter.values)
                         _FilterButton(
-                          label: _filterLabel(filter),
+                          label: _filterLabel(filter, copy),
                           selected: _filter == filter,
                           onSelected: () => setState(() => _filter = filter),
+                        ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    gutter,
+                    0,
+                    gutter,
+                    AppSpace.s4,
+                  ),
+                  child: Wrap(
+                    spacing: AppSpace.s8,
+                    runSpacing: AppSpace.s4,
+                    children: [
+                      _FilterButton(
+                        label: copy.allCategories,
+                        selected: _activeCategoryId == null,
+                        onSelected: () => setState(() => _categoryId = null),
+                      ),
+                      for (final category in widget.controller.categories)
+                        _FilterButton(
+                          label: category.name,
+                          selected: _activeCategoryId == category.id,
+                          onSelected: () =>
+                              setState(() => _categoryId = category.id),
                         ),
                     ],
                   ),
@@ -85,20 +116,32 @@ class _HomePageState extends State<HomePage> {
                 Expanded(
                   child: visible.isEmpty
                       ? _EmptyDownloads(
-                          message: nothingYet ? Fa.empty : Fa.filterEmpty,
-                          hint: nothingYet ? Fa.emptyHint : null,
-                          onAdd: () =>
-                              showAddSheet(context, widget.controller),
+                          message: nothingYet ? copy.empty : copy.filterEmpty,
+                          hint: nothingYet ? copy.emptyHint : null,
+                          action: copy.addFromClipboard,
+                          onAdd: () => showAddSheet(context, widget.controller),
                         )
-                      : ListView.builder(
+                      : ReorderableListView.builder(
                           padding: const EdgeInsets.only(bottom: AppSpace.s16),
+                          buildDefaultDragHandles: false,
                           itemCount: visible.length,
+                          onReorderItem: _reorder,
+                          proxyDecorator: (child, index, animation) {
+                            return Material(
+                              color: AppColors.sheet,
+                              elevation: 0,
+                              child: child,
+                            );
+                          },
                           itemBuilder: (context, index) {
                             final task = visible[index];
                             return DownloadRow(
                               key: ValueKey(task.id),
                               task: task,
                               controller: widget.controller,
+                              reorderIndex: task.status == DownloadStatus.queued
+                                  ? index
+                                  : null,
                               onOpen: () => _open(task),
                               onShow: () => _show(task),
                               onDelete: () => _delete(task),
@@ -114,8 +157,19 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  String? get _activeCategoryId {
+    final selected = _categoryId;
+    if (selected == null) return null;
+    for (final category in widget.controller.categories) {
+      if (category.id == selected) return selected;
+    }
+    return null;
+  }
+
   List<DownloadTask> _visible(List<DownloadTask> tasks) {
+    final categoryId = _activeCategoryId;
     final filtered = tasks.where((task) {
+      if (categoryId != null && task.categoryId != categoryId) return false;
       switch (_filter) {
         case TaskFilter.all:
           return task.status != DownloadStatus.canceled;
@@ -129,22 +183,31 @@ class _HomePageState extends State<HomePage> {
           return task.status == DownloadStatus.failed;
       }
     }).toList();
-    filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return filtered;
+    return arrangeVisible(filtered);
   }
 
-  String _filterLabel(TaskFilter filter) {
+  void _reorder(int oldIndex, int newIndex) {
+    final order = queuedOrderAfterDrag(
+      visible: _visible(widget.controller.tasks),
+      oldIndex: oldIndex,
+      newIndex: newIndex,
+    );
+    if (order == null) return;
+    unawaited(widget.controller.reorderQueued(order));
+  }
+
+  String _filterLabel(TaskFilter filter, AppCopy copy) {
     switch (filter) {
       case TaskFilter.all:
-        return Fa.all;
+        return copy.all;
       case TaskFilter.downloading:
-        return Fa.downloading;
+        return copy.downloading;
       case TaskFilter.queued:
-        return Fa.queued;
+        return copy.queued;
       case TaskFilter.completed:
-        return Fa.completed;
+        return copy.completed;
       case TaskFilter.failed:
-        return Fa.failed;
+        return copy.failed;
     }
   }
 
@@ -166,30 +229,31 @@ class _HomePageState extends State<HomePage> {
 
   void _missing() {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text(Fa.missingFile)),
-    );
+    final copy = widget.controller.copy;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(copy.missingFile)));
   }
 
   Future<void> _delete(DownloadTask task) async {
+    final copy = widget.controller.copy;
     final choice = await showDialog<String>(
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text(Fa.deleteTitle),
-          content: const Text(Fa.deleteQuestion),
+          title: Text(copy.deleteTitle),
+          content: Text(copy.deleteQuestion),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, 'cancel'),
-              child: const Text(Fa.dismiss),
+              child: Text(copy.dismiss),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, 'row'),
-              child: const Text(Fa.deleteRowOnly),
+              child: Text(copy.deleteRowOnly),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, 'file'),
-              child: const Text(Fa.deleteFile),
+              child: Text(copy.deleteFile),
             ),
           ],
         );
@@ -259,11 +323,13 @@ class _EmptyDownloads extends StatelessWidget {
   const _EmptyDownloads({
     required this.message,
     required this.onAdd,
+    required this.action,
     this.hint,
   });
 
   final String message;
   final String? hint;
+  final String action;
   final VoidCallback onAdd;
 
   @override
@@ -302,10 +368,7 @@ class _EmptyDownloads extends StatelessWidget {
               ),
             ],
             const SizedBox(height: AppSpace.s16),
-            FilledButton(
-              onPressed: onAdd,
-              child: const Text(Fa.addFromClipboard),
-            ),
+            FilledButton(onPressed: onAdd, child: Text(action)),
           ],
         ),
       ),

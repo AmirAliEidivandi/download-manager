@@ -43,7 +43,10 @@ void main() {
     expect(statusOf(plan, 'b'), DownloadStatus.queued);
     expect(statusOf(plan, 'c'), DownloadStatus.paused);
     expect(statusOf(plan, 'd'), DownloadStatus.queued);
-    expect(plan.tasks.where((item) => item.status == DownloadStatus.downloading), hasLength(1));
+    expect(
+      plan.tasks.where((item) => item.status == DownloadStatus.downloading),
+      hasLength(1),
+    );
   });
 
   test('pause frees the slot for the oldest queued task', () {
@@ -60,9 +63,7 @@ void main() {
   });
 
   test('resume starts a paused task only when a slot is free', () {
-    final paused = [
-      task('a', DownloadStatus.paused, DateTime.utc(2026, 1, 1)),
-    ];
+    final paused = [task('a', DownloadStatus.paused, DateTime.utc(2026, 1, 1))];
     final started = scheduler.resume(paused, 'a', 2, now);
     expect(started.toStart, ['a']);
 
@@ -91,7 +92,10 @@ void main() {
 
     final failed = scheduler.fail(tasks, 'a', 'فایل پیدا نشد', 1, now);
     expect(statusOf(failed, 'a'), DownloadStatus.failed);
-    expect(failed.tasks.firstWhere((item) => item.id == 'a').errorMessage, 'فایل پیدا نشد');
+    expect(
+      failed.tasks.firstWhere((item) => item.id == 'a').errorMessage,
+      'فایل پیدا نشد',
+    );
     expect(failed.tasks.firstWhere((item) => item.id == 'a').bytesReceived, 10);
     expect(failed.toStart, ['b']);
 
@@ -116,6 +120,86 @@ void main() {
     expect(retried.bytesReceived, 10);
     expect(retried.errorMessage, isNull);
     expect(plan.toStart, isEmpty);
+  });
+
+  test('fifo uses queue order before created time', () {
+    final tasks = [
+      task(
+        'newer',
+        DownloadStatus.queued,
+        DateTime.utc(2026, 1, 3),
+      ).copyWith(queueOrder: 0),
+      task(
+        'older',
+        DownloadStatus.queued,
+        DateTime.utc(2026, 1, 1),
+      ).copyWith(queueOrder: 1),
+    ];
+    final plan = scheduler.fill(tasks, 1, now);
+    expect(plan.toStart, ['newer']);
+    expect(statusOf(plan, 'older'), DownloadStatus.queued);
+  });
+
+  test('drag reorders queued rows and leaves other rows fixed', () {
+    final tasks = [
+      task('done', DownloadStatus.completed, DateTime.utc(2026, 1, 2)),
+      task(
+        'q1',
+        DownloadStatus.queued,
+        DateTime.utc(2026, 1, 1),
+      ).copyWith(queueOrder: 0),
+      task(
+        'q2',
+        DownloadStatus.queued,
+        DateTime.utc(2026, 1, 3),
+      ).copyWith(queueOrder: 1),
+      task('paused', DownloadStatus.paused, DateTime.utc(2026, 1, 4)),
+    ];
+    final visible = arrangeVisible(tasks);
+    expect(visible.map((item) => item.id), ['paused', 'q1', 'done', 'q2']);
+    final dragged = queuedOrderAfterDrag(
+      visible: visible,
+      oldIndex: 3,
+      newIndex: 1,
+    );
+    expect(dragged, ['q2', 'q1']);
+    final updated = reorderQueuedTasks(tasks, dragged!);
+    expect(arrangeVisible(updated).map((item) => item.id), [
+      'paused',
+      'q2',
+      'done',
+      'q1',
+    ]);
+    expect(scheduler.fill(updated, 1, now).toStart, ['q2']);
+    expect(
+      queuedOrderAfterDrag(visible: visible, oldIndex: 0, newIndex: 2),
+      isNull,
+    );
+  });
+
+  test('reordering a filtered subset keeps hidden queued items', () {
+    final tasks = [
+      task(
+        'hidden',
+        DownloadStatus.queued,
+        DateTime.utc(2026, 1, 1),
+      ).copyWith(queueOrder: 0),
+      task(
+        'a',
+        DownloadStatus.queued,
+        DateTime.utc(2026, 1, 2),
+      ).copyWith(queueOrder: 1),
+      task(
+        'b',
+        DownloadStatus.queued,
+        DateTime.utc(2026, 1, 3),
+      ).copyWith(queueOrder: 2),
+    ];
+    final updated = reorderQueuedTasks(tasks, ['b', 'a']);
+    final order =
+        updated.where((item) => item.status == DownloadStatus.queued).toList()
+          ..sort(compareQueue);
+    expect(order.map((item) => item.id), ['hidden', 'b', 'a']);
   });
 }
 

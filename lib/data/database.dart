@@ -5,6 +5,8 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../domain/category.dart';
+
 part 'database.g.dart';
 
 @DataClassName('TaskRow')
@@ -20,6 +22,9 @@ class DownloadTasks extends Table {
   TextColumn get lastModified => text().nullable()();
   BoolColumn get resumable => boolean().withDefault(const Constant(false))();
   TextColumn get errorMessage => text().nullable()();
+  TextColumn get categoryId =>
+      text().withDefault(const Constant(defaultCategoryId))();
+  IntColumn get queueOrder => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
@@ -35,6 +40,8 @@ class SettingsEntries extends Table {
       integer().withDefault(const Constant(4))();
   TextColumn get saveLocator => text().nullable()();
   TextColumn get saveLabel => text().nullable()();
+  IntColumn get speedLimitKbps => integer().withDefault(const Constant(0))();
+  TextColumn get language => text().withDefault(const Constant('fa'))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -52,17 +59,30 @@ class DownloadSegments extends Table {
   Set<Column<Object>> get primaryKey => {taskId, segmentIndex};
 }
 
-@DriftDatabase(tables: [DownloadTasks, SettingsEntries, DownloadSegments])
+@DataClassName('CategoryRow')
+class Categories extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+@DriftDatabase(
+  tables: [DownloadTasks, SettingsEntries, DownloadSegments, Categories],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (migrator) async {
       await migrator.createAll();
+      await _seedDefaultCategory();
     },
     onUpgrade: (migrator, from, to) async {
       if (from < 2) {
@@ -72,8 +92,25 @@ class AppDatabase extends _$AppDatabase {
         );
         await migrator.createTable(downloadSegments);
       }
+      if (from < 3) {
+        await migrator.addColumn(downloadTasks, downloadTasks.categoryId);
+        await migrator.addColumn(downloadTasks, downloadTasks.queueOrder);
+        await migrator.addColumn(
+          settingsEntries,
+          settingsEntries.speedLimitKbps,
+        );
+        await migrator.addColumn(settingsEntries, settingsEntries.language);
+        await migrator.createTable(categories);
+        await _seedDefaultCategory();
+      }
     },
   );
+
+  Future<void> _seedDefaultCategory() {
+    return customStatement(
+      "INSERT OR IGNORE INTO categories (id, name, sort_order) VALUES ('general', 'عمومی', 0)",
+    );
+  }
 
   static AppDatabase memory() => AppDatabase(NativeDatabase.memory());
 
