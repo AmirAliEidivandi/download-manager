@@ -22,6 +22,7 @@ class DownloadTasks extends Table {
   TextColumn get errorMessage => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+  TextColumn get source => text().withDefault(const Constant('http'))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -57,7 +58,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -71,6 +72,9 @@ class AppDatabase extends _$AppDatabase {
           settingsEntries.connectionsPerFile,
         );
         await migrator.createTable(downloadSegments);
+      }
+      if (from < 3) {
+        await migrator.addColumn(downloadTasks, downloadTasks.source);
       }
     },
   );

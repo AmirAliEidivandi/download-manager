@@ -86,6 +86,8 @@ class HttpDownloadEngine {
     int connections = 1,
     List<DownloadSegment> savedSegments = const [],
     Future<void> Function(List<DownloadSegment> segments)? onSegments,
+    String? userAgent,
+    Map<String, String> extraHeaders = const {},
   }) async {
     if (url.scheme != 'http' && url.scheme != 'https') {
       return _failed(DownloadErrors.failed, bytes: 0);
@@ -125,6 +127,8 @@ class HttpDownloadEngine {
         lastModified: lastModified,
         shouldStop: shouldStop,
         onProgress: onProgress,
+        userAgent: userAgent,
+        extraHeaders: extraHeaders,
       );
     }
     return _probeOrSegment(
@@ -152,13 +156,15 @@ class HttpDownloadEngine {
     String? lastModified,
     bool Function()? shouldStop,
     void Function(TransferProgress progress)? onProgress,
+    String? userAgent,
+    Map<String, String> extraHeaders = const {},
   }) async {
     if (url.scheme != 'http' && url.scheme != 'https') {
       return _failed(DownloadErrors.failed, bytes: 0);
     }
     final client = HttpClient();
     client.connectionTimeout = const Duration(seconds: 30);
-    client.userAgent = _userAgent;
+    client.userAgent = userAgent ?? _userAgent;
     var received = 0;
     int? total;
     String? responseEtag = etag;
@@ -185,6 +191,7 @@ class HttpDownloadEngine {
           start: start,
           etag: etag,
           lastModified: lastModified,
+          extraHeaders: extraHeaders,
         );
         final code = response.statusCode;
         if (code == HttpStatus.notFound) {
@@ -335,8 +342,10 @@ Future<HttpClientResponse> _send(
   required int start,
   String? etag,
   String? lastModified,
+  Map<String, String> extraHeaders = const {},
 }) async {
   final request = await client.getUrl(url);
+  extraHeaders.forEach(request.headers.set);
   if (start > 0) {
     request.headers.set(HttpHeaders.rangeHeader, 'bytes=$start-');
     if (etag != null && etag.isNotEmpty) {

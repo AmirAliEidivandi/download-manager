@@ -2,6 +2,7 @@ import 'package:download_manager/data/database.dart';
 import 'package:download_manager/data/repositories.dart';
 import 'package:download_manager/domain/app_settings.dart';
 import 'package:download_manager/domain/download_segment.dart';
+import 'package:download_manager/domain/download_source.dart';
 import 'package:download_manager/domain/download_status.dart';
 import 'package:download_manager/domain/download_task.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +50,7 @@ void main() {
       final stored = await reloadedTasks.all();
       final config = await reloadedSettings.load();
       expect(stored, hasLength(1));
+      expect(stored.single.source, DownloadSource.http);
       expect(stored.single.status, DownloadStatus.paused);
       expect(stored.single.bytesReceived, 42);
       expect(stored.single.etag, '"e"');
@@ -62,4 +64,32 @@ void main() {
       await database.close();
     },
   );
+
+  test('torrent source is stored on the task', () async {
+    final database = AppDatabase.memory();
+    final tasks = TaskRepository(database);
+    final created = DateTime.utc(2026, 11, 30);
+    await tasks.upsert(
+      DownloadTask(
+        id: 'torrent-1',
+        url: 'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567',
+        fileName: 'نمونه',
+        directory: 'path:C:/Downloads',
+        status: DownloadStatus.queued,
+        bytesReceived: 0,
+        totalBytes: 80,
+        etag: null,
+        lastModified: null,
+        resumable: true,
+        errorMessage: null,
+        createdAt: created,
+        updatedAt: created,
+        source: DownloadSource.torrent,
+      ),
+    );
+    final stored = await TaskRepository(database).all();
+    expect(stored.single.source, DownloadSource.torrent);
+    expect(stored.single.fileName, 'نمونه');
+    await database.close();
+  });
 }

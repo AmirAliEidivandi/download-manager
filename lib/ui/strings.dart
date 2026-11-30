@@ -36,7 +36,8 @@ abstract final class Fa {
   static const queued = 'در انتظار';
   static const completed = 'تمام‌شده';
   static const failed = 'ناموفق';
-  static const linkHint = 'https://';
+  static const linkHint = 'https:// یا magnet:';
+  static const torrentFile = 'فایل تورنت';
 }
 
 String statusLabel(DownloadStatus status) {
