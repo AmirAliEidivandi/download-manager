@@ -6,7 +6,7 @@ import '../domain/download_errors.dart';
 import '../domain/download_segment.dart';
 import 'download_destination.dart';
 
-const _userAgent = 'DownloadManager/0.4.0';
+const _userAgent = 'DownloadManager/0.5.0';
 const segmentedMinimumBytes = 1024 * 1024;
 
 class DownloadHeaders {

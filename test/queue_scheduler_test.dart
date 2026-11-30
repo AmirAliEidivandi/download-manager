@@ -201,6 +201,46 @@ void main() {
           ..sort(compareQueue);
     expect(order.map((item) => item.id), ['hidden', 'b', 'a']);
   });
+
+  test('a download keeps its start and records when it finishes', () {
+    final started = DateTime.utc(2026, 11, 30, 10);
+    final live = task(
+      'a',
+      DownloadStatus.downloading,
+      DateTime.utc(2026, 1, 1),
+    ).copyWith(startedAt: started);
+    final done = scheduler.complete([live], 'a', 1, now);
+    final finished = done.tasks.firstWhere((item) => item.id == 'a');
+    expect(finished.completedAt, now);
+    expect(finished.startedAt, started);
+  });
+
+  test('starting a queued download stamps the start', () {
+    final queued = [task('a', DownloadStatus.queued, DateTime.utc(2026, 1, 1))];
+    final plan = scheduler.fill(queued, 1, now);
+    expect(plan.tasks.single.startedAt, now);
+  });
+
+  test('retrying a failure starts the clock over', () {
+    final failed = task(
+      'a',
+      DownloadStatus.failed,
+      DateTime.utc(2026, 1, 1),
+    ).copyWith(startedAt: DateTime.utc(2026, 1, 1));
+    final plan = scheduler.retry([failed], 'a', 1, now);
+    expect(plan.tasks.single.startedAt, now);
+  });
+
+  test('resuming a pause keeps the original start', () {
+    final started = DateTime.utc(2026, 11, 30, 9);
+    final paused = task(
+      'a',
+      DownloadStatus.paused,
+      DateTime.utc(2026, 1, 1),
+    ).copyWith(startedAt: started);
+    final plan = scheduler.resume([paused], 'a', 1, now);
+    expect(plan.tasks.single.startedAt, started);
+  });
 }
 
 DownloadStatus statusOf(QueuePlan plan, String id) {

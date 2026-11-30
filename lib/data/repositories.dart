@@ -100,6 +100,8 @@ class TaskRepository {
       segments: segments,
       categoryId: row.categoryId,
       queueOrder: row.queueOrder,
+      startedAt: row.startedAt,
+      completedAt: row.completedAt,
     );
   }
 
@@ -121,6 +123,8 @@ class TaskRepository {
       createdAt: task.createdAt,
       updatedAt: task.updatedAt,
       source: Value(task.source.name),
+      startedAt: Value(task.startedAt),
+      completedAt: Value(task.completedAt),
     );
   }
 

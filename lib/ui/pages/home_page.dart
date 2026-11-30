@@ -12,7 +12,6 @@ import '../theme.dart';
 import '../widgets/add_sheet.dart';
 import '../widgets/app_scaffold.dart';
 import '../widgets/download_row.dart';
-import '../widgets/transfer_bar.dart';
 import 'settings_page.dart';
 
 enum TaskFilter { all, downloading, queued, completed, failed }
@@ -39,113 +38,135 @@ class _HomePageState extends State<HomePage> {
         final copy = widget.controller.copy;
         final tasks = widget.controller.tasks;
         final visible = _visible(tasks);
+        final wide = isWideHome(context);
+        final hero = wide ? null : _heroOf(visible);
+        final rows = [
+          for (final task in visible)
+            if (hero == null || task.id != hero.id) task,
+        ];
         final gutter = pageGutter(context);
         final nothingYet = !tasks.any(
           (task) => task.status != DownloadStatus.canceled,
         );
+        final barActions = _barActions(context, copy, wide);
         return AppScaffold(
+          columnWidth: wide ? 1080 : AppScaffold.maxWidth,
           title: Text(copy.appName),
-          actions: [
-            IconButton(
-              tooltip: copy.add,
-              onPressed: () => showAddSheet(context, widget.controller),
-              icon: const Icon(Icons.add),
-            ),
-            IconButton(
-              tooltip: copy.settings,
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (context) => SettingsPage(
-                      controller: widget.controller,
-                      nearby: widget.nearby,
-                    ),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.settings_outlined),
-            ),
-          ],
+          actions: wide ? const [] : barActions,
           body: SafeArea(
             top: false,
             child: Column(
               children: [
+                if (wide)
+                  _DeskToolbar(
+                    copy: copy,
+                    speed: widget.controller.totalSpeedLabel(),
+                    actions: barActions,
+                  ),
+                if (hero != null)
+                  DownloadHero(
+                    task: hero,
+                    controller: widget.controller,
+                    onOpen: () => _open(hero),
+                    onShow: () => _show(hero),
+                    onDelete: () => _delete(hero),
+                  ),
                 Padding(
                   padding: EdgeInsetsDirectional.fromSTEB(
                     gutter,
-                    AppSpace.s4,
+                    10,
                     gutter,
-                    AppSpace.s4,
+                    4,
                   ),
-                  child: Wrap(
-                    spacing: AppSpace.s8,
-                    runSpacing: AppSpace.s4,
-                    children: [
-                      for (final filter in TaskFilter.values)
-                        _FilterButton(
-                          label: _filterLabel(filter, copy),
-                          selected: _filter == filter,
-                          onSelected: () => setState(() => _filter = filter),
-                        ),
-                    ],
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Wrap(
+                      spacing: 0,
+                      runSpacing: 0,
+                      children: [
+                        for (final filter in TaskFilter.values)
+                          _FilterButton(
+                            label: _filterLabel(filter, copy),
+                            selected: _filter == filter,
+                            onSelected: () => setState(() => _filter = filter),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(
-                    gutter,
-                    0,
-                    gutter,
-                    AppSpace.s4,
-                  ),
-                  child: Wrap(
-                    spacing: AppSpace.s8,
-                    runSpacing: AppSpace.s4,
-                    children: [
-                      _FilterButton(
-                        label: copy.allCategories,
-                        selected: _activeCategoryId == null,
-                        onSelected: () => setState(() => _categoryId = null),
-                      ),
-                      for (final category in widget.controller.categories)
+                  padding: EdgeInsetsDirectional.fromSTEB(gutter, 0, gutter, 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Wrap(
+                      spacing: 0,
+                      runSpacing: 0,
+                      children: [
                         _FilterButton(
-                          label: category.name,
-                          selected: _activeCategoryId == category.id,
-                          onSelected: () =>
-                              setState(() => _categoryId = category.id),
+                          label: copy.allCategories,
+                          selected: _activeCategoryId == null,
+                          onSelected: () => setState(() => _categoryId = null),
                         ),
-                    ],
+                        for (final category in widget.controller.categories)
+                          _FilterButton(
+                            label: category.name,
+                            selected: _activeCategoryId == category.id,
+                            onSelected: () =>
+                                setState(() => _categoryId = category.id),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-                const Divider(),
+                if (wide && rows.isNotEmpty) DownloadTableHeader(copy: copy),
                 Expanded(
-                  child: visible.isEmpty
-                      ? _EmptyDownloads(
-                          message: nothingYet ? copy.empty : copy.filterEmpty,
-                          hint: nothingYet ? copy.emptyHint : null,
-                          action: copy.addFromClipboard,
-                          onAdd: () => showAddSheet(context, widget.controller),
-                        )
+                  child: rows.isEmpty
+                      ? hero != null
+                            ? const SizedBox.shrink()
+                            : _EmptyDownloads(
+                                message: nothingYet
+                                    ? copy.empty
+                                    : copy.filterEmpty,
+                                hint: nothingYet ? copy.emptyHint : null,
+                                action: copy.addFromClipboard,
+                                onAdd: () =>
+                                    showAddSheet(context, widget.controller),
+                              )
                       : ReorderableListView.builder(
                           padding: const EdgeInsets.only(bottom: AppSpace.s16),
                           buildDefaultDragHandles: false,
-                          itemCount: visible.length,
-                          onReorderItem: _reorder,
+                          itemCount: rows.length,
+                          onReorderItem: (oldIndex, newIndex) =>
+                              _reorder(rows, oldIndex, newIndex),
                           proxyDecorator: (child, index, animation) {
                             return Material(
-                              color: AppColors.sheet,
+                              color: AppColors.panel,
                               elevation: 0,
                               child: child,
                             );
                           },
                           itemBuilder: (context, index) {
-                            final task = visible[index];
-                            return DownloadRow(
+                            final task = rows[index];
+                            final reorderIndex =
+                                task.status == DownloadStatus.queued
+                                ? index
+                                : null;
+                            if (wide) {
+                              return DownloadTableRow(
+                                key: ValueKey(task.id),
+                                task: task,
+                                controller: widget.controller,
+                                reorderIndex: reorderIndex,
+                                onOpen: () => _open(task),
+                                onShow: () => _show(task),
+                                onDelete: () => _delete(task),
+                              );
+                            }
+                            return DownloadEntry(
                               key: ValueKey(task.id),
                               task: task,
                               controller: widget.controller,
-                              reorderIndex: task.status == DownloadStatus.queued
-                                  ? index
-                                  : null,
+                              reorderIndex: reorderIndex,
                               onOpen: () => _open(task),
                               onShow: () => _show(task),
                               onDelete: () => _delete(task),
@@ -159,6 +180,39 @@ class _HomePageState extends State<HomePage> {
         );
       },
     );
+  }
+
+  List<Widget> _barActions(BuildContext context, AppCopy copy, bool wide) {
+    return [
+      if (wide)
+        Tooltip(
+          message: copy.add,
+          child: OutlinedButton(
+            onPressed: () => showAddSheet(context, widget.controller),
+            child: Text(copy.add),
+          ),
+        )
+      else
+        IconButton(
+          tooltip: copy.add,
+          onPressed: () => showAddSheet(context, widget.controller),
+          icon: const Icon(Icons.add),
+        ),
+      IconButton(
+        tooltip: copy.settings,
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (context) => SettingsPage(
+                controller: widget.controller,
+                nearby: widget.nearby,
+              ),
+            ),
+          );
+        },
+        icon: const Icon(Icons.settings_outlined),
+      ),
+    ];
   }
 
   String? get _activeCategoryId {
@@ -190,9 +244,16 @@ class _HomePageState extends State<HomePage> {
     return arrangeVisible(filtered);
   }
 
-  void _reorder(int oldIndex, int newIndex) {
+  DownloadTask? _heroOf(List<DownloadTask> visible) {
+    for (final task in visible) {
+      if (task.status == DownloadStatus.downloading) return task;
+    }
+    return null;
+  }
+
+  void _reorder(List<DownloadTask> rows, int oldIndex, int newIndex) {
     final order = queuedOrderAfterDrag(
-      visible: _visible(widget.controller.tasks),
+      visible: rows,
       oldIndex: oldIndex,
       newIndex: newIndex,
     );
@@ -272,6 +333,60 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
+class _DeskToolbar extends StatelessWidget {
+  const _DeskToolbar({
+    required this.copy,
+    required this.speed,
+    required this.actions,
+  });
+
+  final AppCopy copy;
+  final String? speed;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final estimating = speed == copy.estimating;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 12, 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  copy.transferQueue,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (speed != null)
+                  Text(
+                    speed!,
+                    style: TextStyle(
+                      fontSize: estimating ? 16 : 22,
+                      height: 1.3,
+                      fontWeight: FontWeight.w800,
+                      color: estimating ? AppColors.meta : AppColors.brass,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: actions,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _FilterButton extends StatelessWidget {
   const _FilterButton({
     required this.label,
@@ -285,39 +400,26 @@ class _FilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AppColors.ink : AppColors.meta;
     return Semantics(
       selected: selected,
+      button: true,
       child: TextButton(
         onPressed: onSelected,
         style: TextButton.styleFrom(
-          foregroundColor: color,
-          minimumSize: const Size(48, 48),
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
+          foregroundColor: selected ? AppColors.brassInk : AppColors.ink,
+          backgroundColor: selected ? AppColors.brass : Colors.transparent,
+          minimumSize: const Size(44, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 11),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: selected ? AppColors.ink : Colors.transparent,
-                width: 2,
-              ),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: AppSpace.s4),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.3,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: color,
-              ),
-            ),
+          shape: const RoundedRectangleBorder(),
+          side: BorderSide(color: selected ? AppColors.brass : AppColors.line),
+          textStyle: TextStyle(
+            fontFamily: 'Vazirmatn',
+            fontSize: 16,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
+        child: Text(label),
       ),
     );
   }
@@ -344,18 +446,13 @@ class _EmptyDownloads extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(
-              width: 112,
-              child: TransferBar(value: 0, color: AppColors.active),
-            ),
-            const SizedBox(height: AppSpace.s16),
             Text(
               message,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontSize: 16,
+                fontSize: 18,
                 height: 1.4,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 color: AppColors.ink,
               ),
             ),
@@ -365,7 +462,7 @@ class _EmptyDownloads extends StatelessWidget {
                 hint!,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 16,
                   height: 1.5,
                   color: AppColors.meta,
                 ),

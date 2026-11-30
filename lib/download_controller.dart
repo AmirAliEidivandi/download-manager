@@ -22,6 +22,7 @@ import 'domain/filename.dart';
 import 'domain/queue_scheduler.dart';
 import 'domain/source_links.dart';
 import 'domain/speed_estimator.dart';
+import 'domain/transfer_time.dart';
 import 'domain/url_parser.dart';
 import 'engine/download_destination.dart';
 import 'engine/http_download_engine.dart';
@@ -126,8 +127,42 @@ class DownloadController extends ChangeNotifier {
   String? speedLabel(String id) {
     if (_find(id)?.status != DownloadStatus.downloading) return null;
     final speed = speedOf(id);
-    if (speed == null) return null;
+    if (speed == null || speed <= 0) return null;
     return formatSpeed(speed, language: settings.language);
+  }
+
+  String? totalSpeedLabel() {
+    final active = tasks.where(
+      (task) => task.status == DownloadStatus.downloading,
+    );
+    if (active.isEmpty) return null;
+    var sum = 0.0;
+    for (final task in active) {
+      final speed = speedOf(task.id);
+      if (speed == null || speed <= 0) continue;
+      sum += speed;
+    }
+    if (sum <= 0) return copy.estimating;
+    return formatSpeed(sum, language: settings.language);
+  }
+
+  String? timeLabel(DownloadTask task) {
+    if (task.status == DownloadStatus.downloading) {
+      return copy.remainingLine(
+        predictedRemaining(
+          bytesReceived: task.bytesReceived,
+          totalBytes: task.totalBytes,
+          bytesPerSecond: speedOf(task.id),
+        ),
+      );
+    }
+    if (task.status != DownloadStatus.completed) return null;
+    final end = task.completedAt;
+    if (end == null) return null;
+    final start = task.startedAt ?? task.createdAt;
+    var took = end.difference(start);
+    if (took.isNegative) took = Duration.zero;
+    return copy.finishedLine(end, took);
   }
 
   Future<void> init() async {
@@ -938,7 +973,9 @@ class DownloadController extends ChangeNotifier {
         previous.resumable != next.resumable ||
         previous.directory != next.directory ||
         previous.categoryId != next.categoryId ||
-        previous.queueOrder != next.queueOrder;
+        previous.queueOrder != next.queueOrder ||
+        previous.startedAt != next.startedAt ||
+        previous.completedAt != next.completedAt;
   }
 
   @override

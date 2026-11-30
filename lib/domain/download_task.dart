@@ -22,6 +22,8 @@ class DownloadTask {
     this.segments = const [],
     this.categoryId = defaultCategoryId,
     this.queueOrder = 0,
+    this.startedAt,
+    this.completedAt,
   });
 
   final String id;
@@ -41,6 +43,8 @@ class DownloadTask {
   final List<DownloadSegment> segments;
   final String categoryId;
   final int queueOrder;
+  final DateTime? startedAt;
+  final DateTime? completedAt;
 
   static const _unset = Object();
 
@@ -62,6 +66,8 @@ class DownloadTask {
     List<DownloadSegment>? segments,
     String? categoryId,
     int? queueOrder,
+    Object? startedAt = _unset,
+    Object? completedAt = _unset,
   }) {
     return DownloadTask(
       id: id ?? this.id,
@@ -85,6 +91,10 @@ class DownloadTask {
       segments: segments ?? this.segments,
       categoryId: categoryId ?? this.categoryId,
       queueOrder: queueOrder ?? this.queueOrder,
+      startedAt: startedAt == _unset ? this.startedAt : startedAt as DateTime?,
+      completedAt: completedAt == _unset
+          ? this.completedAt
+          : completedAt as DateTime?,
     );
   }
 }

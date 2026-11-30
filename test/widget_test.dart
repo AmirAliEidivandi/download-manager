@@ -218,6 +218,95 @@ void main() {
     await database.close();
   });
 
+  testWidgets('running and finished rows show time in both layouts', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final database = AppDatabase.memory();
+    final tasks = TaskRepository(database);
+    final end = DateTime(2026, 11, 30, 14, 32);
+    final start = end.subtract(const Duration(minutes: 3));
+    Future<void> store(DownloadTask task) => tasks.upsert(task);
+    await store(
+      DownloadTask(
+        id: 'live',
+        url: 'https://example.com/live.mkv',
+        fileName: 'زنده.mkv',
+        directory: 'path:C:/Downloads',
+        status: DownloadStatus.downloading,
+        bytesReceived: 10,
+        totalBytes: 100,
+        etag: null,
+        lastModified: null,
+        resumable: true,
+        errorMessage: null,
+        createdAt: start,
+        updatedAt: end,
+        startedAt: start,
+      ),
+    );
+    await store(
+      DownloadTask(
+        id: 'done',
+        url: 'https://example.com/done.zip',
+        fileName: 'پایان.zip',
+        directory: 'path:C:/Downloads',
+        status: DownloadStatus.completed,
+        bytesReceived: 8,
+        totalBytes: 8,
+        etag: null,
+        lastModified: null,
+        resumable: false,
+        errorMessage: null,
+        createdAt: start,
+        updatedAt: end,
+        startedAt: start,
+        completedAt: end,
+      ),
+    );
+    final engine = _IdleEngine();
+    final controller = DownloadController(
+      tasks: tasks,
+      settingsRepository: SettingsRepository(database),
+      storage: _FakeStorage(),
+      engine: engine,
+    );
+    await controller.init();
+    await tester.pumpWidget(DownloadApp(controller: controller));
+    await tester.pump();
+
+    expect(find.text(Fa.estimating), findsOneWidget);
+    expect(find.text('تمام‌شده ۱۴:۳۲ · ۳ دقیقه'), findsOneWidget);
+    expect(find.textContaining('ثانیه'), findsNothing);
+
+    tester.view.physicalSize = const Size(1100, 900);
+    await tester.pumpWidget(DownloadApp(controller: controller));
+    await tester.pump();
+    expect(find.text(Fa.estimating), findsNWidgets(2));
+    expect(find.text('تمام‌شده ۱۴:۳۲ · ۳ دقیقه'), findsOneWidget);
+    expect(find.text(Fa.columnTime), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await controller.setLanguage(AppLanguage.en);
+    await tester.pump();
+    expect(find.text(En.estimating), findsNWidgets(2));
+    expect(find.text('Completed 14:32 · 3 min'), findsOneWidget);
+    expect(
+      tester
+          .widget<Directionality>(find.byType(Directionality).first)
+          .textDirection,
+      TextDirection.ltr,
+    );
+
+    engine.release();
+    await tester.pump();
+    await database.close();
+  });
+
   testWidgets('clipboard history action stays off this sheet when hidden', (
     tester,
   ) async {

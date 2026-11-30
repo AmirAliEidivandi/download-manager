@@ -39,266 +39,253 @@ class SettingsPage extends StatelessWidget {
             child: ListView(
               padding: EdgeInsetsDirectional.fromSTEB(
                 gutter,
-                AppSpace.s16,
+                AppSpace.s8,
                 gutter,
                 AppSpace.s24,
               ),
               children: [
-                Text(
-                  copy.saveFolder,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpace.s8),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.field,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpace.s12),
-                    child: SelectableText(
-                      label,
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.left,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.5,
-                        color: AppColors.ink,
+                _SettingRow(
+                  title: copy.saveFolder,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SelectableText(
+                        label,
+                        textDirection: TextDirection.ltr,
+                        textAlign: TextAlign.left,
+                        style: AppText.path,
                       ),
-                    ),
+                      const SizedBox(height: AppSpace.s8),
+                      OutlinedButton(
+                        onPressed: controller.changeSaveLocation,
+                        child: Text(copy.changeFolder),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: AppSpace.s12),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: OutlinedButton(
-                    onPressed: controller.changeSaveLocation,
-                    child: Text(copy.changeFolder),
+                _SettingRow(
+                  title: copy.concurrency,
+                  child: Wrap(
+                    spacing: AppSpace.s8,
+                    runSpacing: AppSpace.s8,
+                    children: [
+                      for (var value = 1; value <= 5; value++)
+                        _ChoiceButton(
+                          key: ValueKey('concurrent-$value'),
+                          label: copy.digits('$value'),
+                          selected: controller.settings.maxConcurrent == value,
+                          onSelected: () => controller.setMaxConcurrent(value),
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: AppSpace.s24),
-                Text(
-                  copy.concurrency,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpace.s12),
-                Wrap(
-                  spacing: AppSpace.s8,
-                  runSpacing: AppSpace.s8,
-                  children: [
-                    for (var value = 1; value <= 5; value++)
-                      _ChoiceButton(
-                        key: ValueKey('concurrent-$value'),
-                        label: copy.digits('$value'),
-                        selected: controller.settings.maxConcurrent == value,
-                        onSelected: () => controller.setMaxConcurrent(value),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.s24),
-                Text(
-                  copy.connectionsPerFile,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpace.s12),
-                Wrap(
-                  spacing: AppSpace.s8,
-                  runSpacing: AppSpace.s8,
-                  children: [
-                    for (var value = 1; value <= 8; value++)
-                      _ChoiceButton(
-                        key: ValueKey('connections-$value'),
-                        label: copy.digits('$value'),
-                        selected:
-                            controller.settings.connectionsPerFile == value,
-                        onSelected: () =>
-                            controller.setConnectionsPerFile(value),
-                      ),
-                  ],
+                _SettingRow(
+                  title: copy.connectionsPerFile,
+                  child: Wrap(
+                    spacing: AppSpace.s8,
+                    runSpacing: AppSpace.s8,
+                    children: [
+                      for (var value = 1; value <= 8; value++)
+                        _ChoiceButton(
+                          key: ValueKey('connections-$value'),
+                          label: copy.digits('$value'),
+                          selected:
+                              controller.settings.connectionsPerFile == value,
+                          onSelected: () =>
+                              controller.setConnectionsPerFile(value),
+                        ),
+                    ],
+                  ),
                 ),
                 if (showBrowser) ...[
-                  const SizedBox(height: AppSpace.s24),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          copy.browserReceive,
-                          style: Theme.of(context).textTheme.titleMedium,
+                  _SettingRow(
+                    title: copy.browserReceive,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Switch(
+                          value: controller.settings.acceptBrowser,
+                          onChanged: controller.setAcceptBrowser,
                         ),
-                      ),
-                      Switch(
-                        value: controller.settings.acceptBrowser,
-                        onChanged: controller.setAcceptBrowser,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpace.s8),
-                  Text(
-                    copy.browserReceiveHint,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      height: 1.5,
-                      color: AppColors.meta,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.s12),
-                  DecoratedBox(
-                    decoration: const BoxDecoration(
-                      color: AppColors.field,
-                      borderRadius: BorderRadius.all(Radius.circular(8)),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpace.s12),
-                      child: SelectableText(
-                        copy.browserAddress,
-                        textDirection: TextDirection.ltr,
-                        textAlign: TextAlign.left,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          height: 1.5,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (controller.browserBindFailed) ...[
-                    const SizedBox(height: AppSpace.s8),
-                    Text(
-                      copy.browserPortBusy,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.5,
-                        color: AppColors.warning,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: AppSpace.s24),
-                  Text(
-                    copy.browserToken,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: AppSpace.s8),
-                  DecoratedBox(
-                    decoration: const BoxDecoration(
-                      color: AppColors.field,
-                      borderRadius: BorderRadius.all(Radius.circular(8)),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpace.s12),
-                      child: SelectableText(
-                        controller.settings.browserToken,
-                        textDirection: TextDirection.ltr,
-                        textAlign: TextAlign.left,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          height: 1.5,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.s12),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        await Clipboard.setData(
-                          ClipboardData(text: controller.settings.browserToken),
-                        );
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(copy.tokenCopied)),
-                        );
-                      },
-                      child: Text(copy.copyToken),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpace.s24),
-                Text(
-                  copy.speedLimit,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpace.s8),
-                Text(
-                  '${copy.speedUnlimited} · ${copy.speedUnit}',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.5,
-                    color: AppColors.meta,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.s12),
-                _SpeedLimitField(
-                  key: const ValueKey('speed-limit'),
-                  value: controller.settings.speedLimitKbps,
-                  digits: copy.digits,
-                  onChanged: controller.setSpeedLimitKbps,
-                ),
-                const SizedBox(height: AppSpace.s24),
-                Text(
-                  copy.languageLabel,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpace.s12),
-                Wrap(
-                  spacing: AppSpace.s8,
-                  runSpacing: AppSpace.s8,
-                  children: [
-                    _ChoiceButton(
-                      key: const ValueKey('language-fa'),
-                      label: copy.persian,
-                      selected: controller.settings.language == AppLanguage.fa,
-                      onSelected: () => controller.setLanguage(AppLanguage.fa),
-                    ),
-                    _ChoiceButton(
-                      key: const ValueKey('language-en'),
-                      label: copy.english,
-                      selected: controller.settings.language == AppLanguage.en,
-                      onSelected: () => controller.setLanguage(AppLanguage.en),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.s24),
-                Text(
-                  copy.categories,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpace.s12),
-                for (final category in controller.categories) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          category.name,
-                          style: const TextStyle(fontSize: 14, height: 1.4),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => _renameCategory(context, category),
-                        child: Text(copy.rename),
-                      ),
-                      if (category.id != defaultCategoryId)
-                        TextButton(
-                          onPressed: () => _deleteCategory(context, category),
-                          style: TextButton.styleFrom(
-                            foregroundColor: AppColors.danger,
+                        Text(
+                          copy.browserReceiveHint,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            height: 1.5,
+                            color: AppColors.meta,
                           ),
-                          child: Text(copy.delete),
                         ),
-                    ],
+                        const SizedBox(height: AppSpace.s8),
+                        SelectableText(
+                          copy.browserAddress,
+                          textDirection: TextDirection.ltr,
+                          textAlign: TextAlign.left,
+                          style: AppText.path,
+                        ),
+                        if (controller.browserBindFailed) ...[
+                          const SizedBox(height: AppSpace.s8),
+                          Text(
+                            copy.browserPortBusy,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              height: 1.5,
+                              color: AppColors.warning,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  _SettingRow(
+                    title: copy.browserToken,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SelectableText(
+                          controller.settings.browserToken,
+                          textDirection: TextDirection.ltr,
+                          textAlign: TextAlign.left,
+                          style: AppText.path,
+                        ),
+                        const SizedBox(height: AppSpace.s8),
+                        OutlinedButton(
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              ClipboardData(
+                                text: controller.settings.browserToken,
+                              ),
+                            );
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(copy.tokenCopied)),
+                            );
+                          },
+                          child: Text(copy.copyToken),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
-                const SizedBox(height: AppSpace.s8),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: OutlinedButton(
-                    onPressed: () => _addCategory(context),
-                    child: Text(copy.addCategory),
+                _SettingRow(
+                  title: copy.speedLimit,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: AppSpace.s12,
+                        runSpacing: AppSpace.s8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 96,
+                            child: _SpeedLimitField(
+                              key: const ValueKey('speed-limit'),
+                              value: controller.settings.speedLimitKbps,
+                              digits: copy.digits,
+                              onChanged: controller.setSpeedLimitKbps,
+                            ),
+                          ),
+                          Text(
+                            copy.speedUnit,
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        copy.speedUnlimited,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          height: 1.45,
+                          color: AppColors.meta,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _SettingRow(
+                  title: copy.languageLabel,
+                  child: Wrap(
+                    spacing: AppSpace.s8,
+                    runSpacing: AppSpace.s8,
+                    children: [
+                      _ChoiceButton(
+                        key: const ValueKey('language-fa'),
+                        label: copy.persian,
+                        selected:
+                            controller.settings.language == AppLanguage.fa,
+                        onSelected: () =>
+                            controller.setLanguage(AppLanguage.fa),
+                      ),
+                      _ChoiceButton(
+                        key: const ValueKey('language-en'),
+                        label: copy.english,
+                        selected:
+                            controller.settings.language == AppLanguage.en,
+                        onSelected: () =>
+                            controller.setLanguage(AppLanguage.en),
+                      ),
+                    ],
+                  ),
+                ),
+                _SettingRow(
+                  title: copy.categories,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: AppSpace.s8,
+                        runSpacing: AppSpace.s8,
+                        children: [
+                          for (final category in controller.categories)
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border.all(color: AppColors.line),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsetsDirectional.only(
+                                      start: 12,
+                                    ),
+                                    child: Text(
+                                      category.name,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        _renameCategory(context, category),
+                                    child: Text(copy.rename),
+                                  ),
+                                  if (category.id != defaultCategoryId)
+                                    TextButton(
+                                      onPressed: () =>
+                                          _deleteCategory(context, category),
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: AppColors.danger,
+                                      ),
+                                      child: Text(copy.delete),
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpace.s8),
+                      OutlinedButton(
+                        onPressed: () => _addCategory(context),
+                        child: Text(copy.addCategory),
+                      ),
+                    ],
                   ),
                 ),
                 if (nearby != null) ...[
-                  const SizedBox(height: AppSpace.s24),
+                  const SizedBox(height: AppSpace.s16),
                   NearbySettings(nearby: nearby!, copy: copy),
                 ],
               ],
@@ -379,6 +366,59 @@ class SettingsPage extends StatelessWidget {
         label: controller.copy.categoryName,
         dismiss: controller.copy.dismiss,
         confirm: controller.copy.add,
+      ),
+    );
+  }
+}
+
+class _SettingRow extends StatelessWidget {
+  const _SettingRow({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const titleStyle = TextStyle(
+      fontSize: 16,
+      height: 1.4,
+      fontWeight: FontWeight.w600,
+      color: AppColors.ink,
+    );
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.line)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 520) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: titleStyle),
+                  const SizedBox(height: AppSpace.s8),
+                  child,
+                ],
+              );
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 176,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(title, style: titleStyle),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.s16),
+                Expanded(child: child),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

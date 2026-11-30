@@ -28,6 +28,8 @@ class DownloadTasks extends Table {
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   TextColumn get source => text().withDefault(const Constant('http'))();
+  DateTimeColumn get startedAt => dateTime().nullable()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -111,7 +113,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -151,6 +153,18 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 6) {
         await migrator.addColumn(downloadTasks, downloadTasks.source);
+      }
+      if (from < 7) {
+        await migrator.addColumn(downloadTasks, downloadTasks.startedAt);
+        await migrator.addColumn(downloadTasks, downloadTasks.completedAt);
+        await customStatement(
+          "UPDATE download_tasks SET completed_at = updated_at "
+          "WHERE status = 'completed' AND completed_at IS NULL",
+        );
+        await customStatement(
+          "UPDATE download_tasks SET started_at = created_at "
+          "WHERE status = 'completed' AND started_at IS NULL",
+        );
       }
     },
   );

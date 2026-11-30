@@ -67,6 +67,10 @@ class QueueScheduler {
             status: DownloadStatus.queued,
             errorMessage: null,
             updatedAt: now,
+            startedAt: task.status == DownloadStatus.failed
+                ? null
+                : task.startedAt,
+            completedAt: null,
           )
         else
           task,
@@ -96,6 +100,8 @@ class QueueScheduler {
             status: DownloadStatus.completed,
             errorMessage: null,
             updatedAt: now,
+            completedAt: now,
+            startedAt: task.startedAt ?? task.createdAt,
           )
         else
           task,
@@ -179,6 +185,7 @@ class QueueScheduler {
             status: DownloadStatus.downloading,
             errorMessage: null,
             updatedAt: now,
+            startedAt: task.startedAt ?? now,
           )
         else
           task,

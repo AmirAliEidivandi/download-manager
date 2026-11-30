@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>پیک — پیشنهاد طراحی مدیر دانلود</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Outfit:wght@500;600&family=Vazirmatn:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #161616;
+      --yellow: #f0c020;
+      --blue: #1040c0;
+      --red: #d02020;
+      --paper: #ffffff;
+      --line: #161616;
+      --meta: #3a3a3a;
+      --ui: Almarai, Tahoma, sans-serif;
+      --latin: Outfit, "Segoe UI", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #e7e7e2;
+      color: var(--ink);
+      font-family: Vazirmatn, Tahoma, sans-serif;
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    .skip {
+      position: absolute;
+      inset-inline-start: 1rem;
+      top: 0.5rem;
+      transform: translateY(-200%);
+      background: var(--yellow);
+      color: var(--ink);
+      padding: 0.5rem 0.75rem;
+      z-index: 5;
+    }
+    .skip:focus { transform: none; }
+
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    .top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.5rem;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 1.5rem 0.5rem;
+    }
+    .top nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+    .top a {
+      color: inherit;
+      text-decoration: none;
+      min-height: 2.75rem;
+      display: inline-flex;
+      align-items: center;
+      font-size: 15px;
+    }
+    .top a[aria-current="page"] { font-weight: 700; text-decoration: underline; text-underline-offset: 0.35rem; }
+
+    .stage {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 2.5rem;
+      padding: 0.5rem 1.25rem 3.5rem;
+    }
+
+    .device { flex: 0 0 auto; max-width: 100%; }
+    .device:has(.phone) { width: min(22.75rem, 100%); }
+    .device:has(.window) { width: min(54rem, 100%); }
+    .device:has(.window.narrow) { width: min(26rem, 100%); }
+
+    .device > h2 { margin: 0 0 0.75rem; font-size: 14px; font-weight: 500; }
+
+    .phone {
+      width: 100%;
+      background: #111;
+      border-radius: 2.25rem;
+      padding: 0.55rem;
+      box-shadow: 0.45rem 0.45rem 0 #161616;
+    }
+
+    .window {
+      width: 100%;
+      background: var(--paper);
+      border: 2px solid var(--ink);
+      box-shadow: 0.45rem 0.45rem 0 #161616;
+      container-type: inline-size;
+    }
+
+    .window.narrow { width: 100%; }
+
+    .screen, .desk, .sheet {
+      font-family: var(--ui);
+      color: var(--ink);
+      background: var(--paper);
+      font-size: 16px;
+      line-height: 1.5;
+    }
+
+    .screen {
+      height: 44.5rem;
+      border-radius: 1.8rem;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    button, input, select { font: inherit; color: inherit; }
+
+    .band {
+      background: var(--yellow);
+      color: var(--ink);
+      border-bottom: 2px solid var(--ink);
+      padding: 0.4rem 1.05rem 0.85rem;
+    }
+
+    .status {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 1.5rem;
+      font-size: 14px;
+      font-weight: 700;
+      position: relative;
+    }
+
+    .punch {
+      position: absolute;
+      left: 50%;
+      top: 0.15rem;
+      width: 0.55rem;
+      height: 0.55rem;
+      border-radius: 999px;
+      background: var(--ink);
+      transform: translateX(-50%);
+    }
+
+    .band h3, .titlebar strong {
+      margin: 0.15rem 0 0;
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .lede { margin: 0.15rem 0 0; font-size: 16px; font-weight: 700; }
+
+    .titlebar {
+      min-height: 3.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0 0.85rem;
+      background: var(--yellow);
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .titlebar strong { font-size: 20px; margin: 0; }
+
+    .winctl { display: flex; gap: 0.4rem; }
+    .winctl i { width: 0.75rem; height: 0.75rem; border: 2px solid var(--ink); display: block; }
+    .winctl i:last-child { background: var(--ink); }
+
+    .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem 1rem 0.35rem; }
+
+    .filters label { position: relative; cursor: pointer; }
+
+    .filters input {
+      position: absolute;
+      opacity: 0;
+      inset: 0;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .filters span {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      padding: 0 0.75rem;
+      border: 2px solid var(--ink);
+      font-weight: 700;
+      font-size: 16px;
+      white-space: nowrap;
+    }
+
+    .filters input:checked + span { background: var(--ink); color: #fff; }
+    .filters input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+    .list { flex: 1; overflow: auto; min-height: 0; }
+
+    .entry, .drow {
+      position: relative;
+      border-bottom: 2px solid var(--ink);
+      padding: 0.8rem 1rem 0.7rem;
+    }
+
+    .entry { padding-inline-start: 1.15rem; }
+    .entry::before, .drow::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: 0;
+      top: 0;
+      bottom: 0;
+      width: 0.4rem;
+      background: var(--rail, transparent);
+    }
+    .live { --rail: var(--blue); }
+    .bad { --rail: var(--red); }
+    .done, .hold { --rail: var(--ink); }
+
+    h3.name, .name {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.4;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.8rem;
+      margin: 0.2rem 0 0;
+      font-size: 16px;
+    }
+
+    .word.live { color: var(--blue); font-weight: 800; background: none; }
+    .word.bad { color: var(--red); font-weight: 800; }
+    .entry.live::before { background: var(--blue); }
+    .entry.bad::before { background: var(--red); }
+    .entry.done::before, .entry.hold::before { background: var(--ink); }
+
+    .track {
+      margin-top: 0.55rem;
+      height: 0.55rem;
+      background: #ececec;
+      border: 2px solid var(--ink);
+    }
+
+    .track > span {
+      display: block;
+      height: 100%;
+      width: var(--p, 0%);
+      background: var(--blue);
+      transform-origin: 100% 50%;
+      animation: draw 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+
+    .done .track > span, .drow.done .track > span { background: var(--ink); }
+    .bad .track > span, .drow.bad .track > span { background: var(--red); }
+    .hold .track > span { background: var(--ink); }
+
+    @keyframes draw {
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
+    }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.55rem; }
+
+    .act, .ghost, .add, .choice {
+      min-height: 2.75rem;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      padding: 0 0.75rem;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .act:hover, .ghost:hover { background: #f4f4f0; }
+    .act:active, .ghost:active, .add:active { background: #ecece8; }
+    .act.danger { color: var(--red); border-color: var(--red); }
+
+    .add {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      background: var(--ink);
+      color: var(--yellow);
+      box-shadow: 0.25rem 0.25rem 0 var(--yellow);
+      font-weight: 800;
+    }
+
+    .add:hover { background: #2a2a2a; }
+
+    .icon {
+      width: 1.15rem;
+      height: 1.15rem;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+    }
+
+    .dock {
+      padding: 0.7rem 0.9rem 0.35rem;
+      border-top: 2px solid var(--ink);
+      background: var(--paper);
+    }
+
+    .dock .add { width: 100%; }
+
+    .homebar {
+      height: 1.15rem;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 0.3rem;
+      background: var(--paper);
+    }
+
+    .homebar span {
+      width: 6.5rem;
+      height: 0.25rem;
+      border-radius: 999px;
+      background: var(--ink);
+      opacity: 0.35;
+    }
+
+    .empty { margin: 1rem; font-size: 16px; }
+
+    .desk {
+      display: grid;
+      grid-template-columns: 13.5rem minmax(0, 1fr);
+      min-height: 32rem;
+    }
+
+    .side {
+      border-inline-end: 2px solid var(--ink);
+      padding: 0.75rem 0 0;
+    }
+
+    .side .filters { flex-direction: column; flex-wrap: nowrap; padding: 0; gap: 0; }
+    .side .filters span {
+      width: 100%;
+      border: 0;
+      border-bottom: 2px solid var(--ink);
+      min-height: 3rem;
+      padding-inline: 0.9rem;
+      white-space: normal;
+    }
+
+    .tool {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.75rem 1rem;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .tool p { margin: 0; font-weight: 700; }
+
+    .drow {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(8rem, 1fr) auto;
+      gap: 0.5rem 1rem;
+      align-items: center;
+      padding-inline-start: 1.15rem;
+    }
+
+    .drow .actions { margin-top: 0; justify-content: flex-end; }
+    .drow.live::before { background: var(--blue); }
+    .drow.bad::before { background: var(--red); }
+    .drow.done::before, .drow.hold::before { background: var(--ink); }
+
+    .speed { margin: 0.25rem 0 0; font-weight: 800; font-size: 16px; }
+
+    .sheet { padding: 1rem 1.1rem 1.25rem; }
+    .sheet h3 { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.3; }
+    .note { margin: 0.4rem 0 0; font-size: 16px; }
+
+    fieldset { border: 0; margin: 0.9rem 0 0; padding: 0; }
+    legend { font-weight: 800; font-size: 16px; padding: 0; }
+
+    .check {
+      display: flex;
+      gap: 0.65rem;
+      align-items: flex-start;
+      min-height: 2.75rem;
+      padding: 0.55rem 0;
+      border-bottom: 1px solid #d5d5d0;
+      cursor: pointer;
+    }
+
+    .check > span {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.2rem;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .check input {
+      width: 1.25rem;
+      height: 1.25rem;
+      margin-top: 0.2rem;
+      accent-color: var(--ink);
+      flex: none;
+    }
+
+    .ext { font-family: var(--latin); font-weight: 600; font-size: 0.82em; }
+    bdi[dir="ltr"] { direction: ltr; unicode-bidi: isolate; }
+
+    .url {
+      font-family: var(--latin);
+      direction: ltr;
+      text-align: left;
+      overflow-wrap: anywhere;
+      font-size: 15px;
+      min-width: 0;
+    }
+
+    .warn { color: var(--red); font-weight: 700; font-size: 16px; margin: 0.15rem 0 0; }
+    .check:has(input:disabled) { cursor: not-allowed; }
+    .check input:disabled { cursor: not-allowed; }
+
+    .field { display: flex; flex-direction: column; align-items: stretch; gap: 0.4rem; margin-top: 0.9rem; }
+    .field label { font-weight: 800; font-size: 16px; }
+
+    .field input, .field select {
+      min-height: 2.75rem;
+      width: 100%;
+      border: 2px solid var(--ink);
+      background: #fff;
+      padding: 0 0.7rem;
+      font-size: 16px;
+    }
+
+    .field .hint { margin: 0; color: var(--meta); font-size: 16px; font-weight: 400; }
+
+    .sheet .actions { margin-top: 1rem; }
+    .sheet .add { flex: 1; }
+
+    @container (max-width: 44rem) {
+      .desk { grid-template-columns: 1fr; }
+      .side { border-inline-end: 0; border-bottom: 2px solid var(--ink); }
+      .side .filters { flex-direction: row; flex-wrap: wrap; gap: 0.5rem; padding: 0.75rem; }
+      .side .filters span { width: auto; border: 2px solid var(--ink); }
+      .drow { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .track > span { animation: none; }
+      *, *::before, *::after { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#stage">رفتن به طرح</a>
+  <header class="top">
+    <a href="index.html">فهرست پیشنهادها</a>
+    <nav aria-label="پیشنهادها">
+      <a href="design-a.html">کاتالوگ</a>
+      <a href="design-b.html">میز فرمان</a>
+      <a href="design-c.html" aria-current="page">پیک</a>
+    </nav>
+  </header>
+  <main class="stage" id="stage">
+    <section class="device">
+      <h2>اندروید</h2>
+      <div class="phone">
+        <div class="screen">
+          <header class="band">
+            <div class="status"><span>۰۹:۴۱</span><span class="punch" aria-hidden="true"></span><span>۸۶٪</span></div>
+            <h3>مدیر دانلود</h3>
+            <p class="lede">یکی در حال دانلود</p>
+          </header>
+          <div class="filters" role="radiogroup" aria-label="وضعیت">
+            <label><input type="radio" name="phone-c" value="all" checked><span>همه</span></label>
+            <label><input type="radio" name="phone-c" value="downloading"><span>در حال دانلود</span></label>
+            <label><input type="radio" name="phone-c" value="queued"><span>در انتظار</span></label>
+            <label><input type="radio" name="phone-c" value="completed"><span>تمام‌شده</span></label>
+            <label><input type="radio" name="phone-c" value="failed"><span>ناموفق</span></label>
+          </div>
+          <div class="list">
+            <article class="entry live" data-status="downloading">
+              <h3 class="name" dir="auto">مستند طبیعت ایران، قسمت چهارم<bdi class="ext" dir="ltr">.mkv</bdi></h3>
+              <p class="meta"><span class="word live">در حال دانلود</span><span>ویدیو</span></p>
+              <div class="track" role="progressbar" aria-valuenow="68" aria-valuemin="0" aria-valuemax="100" aria-label="پیشرفت مستند طبیعت ایران"><span style="--p:68%"></span></div>
+              <p class="meta"><bdi dir="ltr">۱٫۴</bdi> از <bdi dir="ltr">۲٫۱</bdi> گیگابایت</p>
+              <p class="speed"><bdi dir="ltr">۱۲٫۴</bdi> مگابایت بر ثانیه</p>
+              <div class="actions">
+                <button class="act" type="button">توقف</button>
+                <button class="act danger" type="button">لغو</button>
+              </div>
+            </article>
+            <article class="entry" data-status="queued">
+              <h3 class="name" dir="auto">گزارش مالی سال ۱۴۰۴<bdi class="ext" dir="ltr">.pdf</bdi></h3>
+              <p class="meta"><span>در انتظار</span><span>اسناد</span><span>۲۴ مگابایت</span></p>
+              <div class="track" aria-hidden="true"></div>
+              <div class="actions">
+                <button class="act" type="button">ادامه</button>
+                <button class="act danger" type="button">لغو</button>
+              </div>
+            </article>
+            <article class="entry done" data-status="completed">
+              <h3 class="name" dir="auto">آلبوم کنسرت تالار وحدت<bdi class="ext" dir="ltr">.zip</bdi></h3>
+              <p class="meta"><span>تمام‌شده</span><span>موسیقی</span><span>۸۶۰ مگابایت</span></p>
+              <div class="track" aria-hidden="true"><span style="--p:100%"></span></div>
+              <div class="actions">
+                <button class="act" type="button">باز کردن فایل</button>
+                <button class="act" type="button">نمایش در پوشه</button>
+                <button class="act danger" type="button">حذف</button>
+              </div>
+            </article>
+            <article class="entry bad" data-status="failed">
+              <h3 class="name" dir="auto">نصب‌کنندهٔ ویرایشگر<bdi class="ext" dir="ltr">.iso</bdi></h3>
+              <p class="meta"><span class="word bad">ناموفق</span><span>نرم‌افزار</span></p>
+              <p class="warn">اتصال قطع شد</p>
+              <div class="track" role="progressbar" aria-valuenow="12" aria-valuemin="0" aria-valuemax="100" aria-label="پیشرفت نصب‌کنندهٔ ویرایشگر"><span style="--p:12%"></span></div>
+              <div class="actions">
+                <button class="act" type="button">تلاش دوباره</button>
+                <button class="act danger" type="button">لغو</button>
+              </div>
+            </article>
+            <article class="entry hold" data-status="paused">
+              <h3 class="name" dir="auto">جلسهٔ طراحی رابط<bdi class="ext" dir="ltr">.m4a</bdi></h3>
+              <p class="meta"><span>متوقف</span><span>کار</span><span>۱۸ از ۶۴ مگابایت</span></p>
+              <div class="track" role="progressbar" aria-valuenow="28" aria-valuemin="0" aria-valuemax="100" aria-label="پیشرفت جلسهٔ طراحی رابط"><span style="--p:28%"></span></div>
+              <div class="actions">
+                <button class="act" type="button">ادامه</button>
+                <button class="act danger" type="button">لغو</button>
+              </div>
+            </article>
+            <p class="empty" hidden>موردی در این فهرست نیست</p>
+          </div>
+          <div class="dock">
+            <button class="add" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              افزودن از کلیپ‌بورد
+            </button>
+          </div>
+          <div class="homebar" aria-hidden="true"><span></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="device">
+      <h2>ویندوز</h2>
+      <div class="window">
+        <div class="titlebar">
+          <strong>مدیر دانلود</strong>
+          <span class="winctl" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+        <div class="desk">
+          <div class="side">
+            <div class="filters" role="radiogroup" aria-label="وضعیت">
+              <label><input type="radio" name="desk-c" value="all" checked><span>همه</span></label>
+              <label><input type="radio" name="desk-c" value="downloading"><span>در حال دانلود</span></label>
+              <label><input type="radio" name="desk-c" value="queued"><span>در انتظار</span></label>
+              <label><input type="radio" name="desk-c" value="completed"><span>تمام‌شده</span></label>
+              <label><input type="radio" name="desk-c" value="failed"><span>ناموفق</span></label>
+            </div>
+          </div>
+          <div>
+            <div class="tool">
+              <p>پنج فایل، یکی در جریان</p>
+              <button class="add" type="button">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                افزودن از کلیپ‌بورد
+              </button>
+            </div>
+            <article class="drow live" data-status="downloading">
+              <div>
+                <h3 class="name" dir="auto">مستند طبیعت ایران، قسمت چهارم<bdi class="ext" dir="ltr">.mkv</bdi></h3>
+                <p class="meta"><span class="word live">در حال دانلود</span><span>ویدیو</span></p>
+              </div>
+              <div>
+                <div class="track" role="progressbar" aria-valuenow="68" aria-valuemin="0" aria-valuemax="100" aria-label="پیشرفت مستند طبیعت ایران"><span style="--p:68%"></span></div>
+                <p class="speed"><bdi dir="ltr">۱۲٫۴</bdi> مگابایت بر ثانیه</p>
+                <p class="meta"><bdi dir="ltr">۱٫۴</bdi> از <bdi dir="ltr">۲٫۱</bdi> گیگابایت</p>
+              </div>
+              <div class="actions">
+                <button class="act" type="button">توقف</button>
+                <button class="act danger" type="button">لغو</button>
+              </div>
+            </article>
+            <article class="drow" data-status="queued">
+              <div>
+                <h3 class="name" dir="auto">گزارش مالی سال ۱۴۰۴<bdi class="ext" dir="ltr">.pdf</bdi></h3>
+                <p class="meta"><span>در انتظار</span><span>اسناد</span></p>
+              </div>
+              <div>
+                <div class="track" aria-hidden="true"></div>
+                <p class="meta">۲۴ مگابایت</p>
+              </div>
+              <div class="actions">
+                <button class="act" type="button">ادامه</button>
+                <button class="act danger" type="button">لغو</button>
+              </div>
+            </article>
+            <article class="drow done" data-status="completed">
+              <div>
+                <h3 class="name" dir="auto">آلبوم کنسرت تالار وحدت<bdi class="ext" dir="ltr">.zip</bdi></h3>
+                <p class="meta"><span>تمام‌شده</span><span>موسیقی</span></p>
+              </div>
+              <div>
+                <div class="track" aria-hidden="true"><span style="--p:100%"></span></div>
+                <p class="meta">۸۶۰ مگابایت</p>
+              </div>
+              <div class="actions">
+                <button class="act" type="button">باز کردن فایل</button>
+                <button class="act" type="button">نمایش در پوشه</button>
+              </div>
+            </article>
+            <article class="drow bad" data-status="failed">
+              <div>
+                <h3 class="name" dir="auto">نصب‌کنندهٔ ویرایشگر<bdi class="ext" dir="ltr">.iso</bdi></h3>
+                <p class="meta"><span class="word bad">ناموفق</span><span class="warn">اتصال قطع شد</span></p>
+              </div>
+              <div>
+                <div class="track" role="progressbar" aria-valuenow="12" aria-valuemin="0" aria-valuemax="100" aria-label="پیشرفت نصب‌کنندهٔ ویرایشگر"><span style="--p:12%"></span></div>
+                <p class="meta">۴٫۲ گیگابایت</p>
+              </div>
+              <div class="actions">
+                <button class="act" type="button">تلاش دوباره</button>
+              </div>
+            </article>
+            <article class="drow hold" data-status="paused">
+              <div>
+                <h3 class="name" dir="auto">جلسهٔ طراحی رابط<bdi class="ext" dir="ltr">.m4a</bdi></h3>
+                <p class="meta"><span>متوقف</span><span>کار</span></p>
+              </div>
+              <div>
+                <div class="track" role="progressbar" aria-valuenow="28" aria-valuemin="0" aria-valuemax="100" aria-label="پیشرفت جلسهٔ طراحی رابط"><span style="--p:28%"></span></div>
+                <p class="meta">۱۸ از ۶۴ مگابایت</p>
+              </div>
+              <div class="actions">
+                <button class="act" type="button">ادامه</button>
+                <button class="act danger" type="button">لغو</button>
+              </div>
+            </article>
+            <p class="empty" hidden>موردی در این فهرست نیست</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="device">
+      <h2>ویندوز، افزودن از کلیپ‌بورد</h2>
+      <div class="window narrow">
+        <div class="titlebar">
+          <strong>افزودن</strong>
+          <span class="winctl" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+        <form class="sheet" action="#">
+          <h3>افزودن از کلیپ‌بورد</h3>
+          <p class="note">سه لینک از کلیپ‌بورد خوانده شد.</p>
+          <fieldset>
+            <legend>لینک‌ها</legend>
+            <label class="check">
+              <input type="checkbox" checked>
+              <span>
+                <span class="url">https://media.example/nature-ep4.mkv</span>
+              </span>
+            </label>
+            <label class="check">
+              <input type="checkbox" checked>
+              <span>
+                <span class="url">https://docs.example/report-1404.pdf</span>
+              </span>
+            </label>
+            <label class="check">
+              <input type="checkbox" disabled>
+              <span>
+                <span class="url">https://files.example/setup.iso</span>
+                <span class="warn">این لینک در صف است</span>
+              </span>
+            </label>
+          </fieldset>
+          <div class="field">
+            <label for="more">لینک دیگر</label>
+            <input id="more" type="url" dir="ltr" lang="en" autocomplete="off">
+            <p class="hint"><bdi dir="ltr">https://</bdi> یا <bdi dir="ltr">magnet:</bdi></p>
+          </div>
+          <div class="field">
+            <label for="cat">دسته</label>
+            <select id="cat">
+              <option>ویدیو</option>
+              <option>اسناد</option>
+              <option>موسیقی</option>
+              <option>نرم‌افزار</option>
+              <option>کار</option>
+            </select>
+          </div>
+          <div class="actions">
+            <button class="ghost" type="button">تاریخچه کلیپ‌بورد</button>
+          </div>
+          <div class="actions">
+            <button class="add" type="button">افزودن ۲ لینک</button>
+            <button class="ghost" type="button">انصراف</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+  <script>
+    (function () {
+      document.querySelectorAll(".filters").forEach(function (group) {
+        group.addEventListener("change", function (event) {
+          var input = event.target;
+          if (!input || input.type !== "radio") return;
+          var scope = group.closest(".screen, .window");
+          if (!scope) return;
+          var value = input.value;
+          var visible = 0;
+          scope.querySelectorAll("[data-status]").forEach(function (row) {
+            var show = value === "all" || row.getAttribute("data-status") === value;
+            row.hidden = !show;
+            if (show) visible += 1;
+          });
+          var empty = scope.querySelector(".empty");
+          if (empty) empty.hidden = visible !== 0;
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -8,6 +8,7 @@ class AppScaffold extends StatelessWidget {
     required this.title,
     required this.body,
     this.actions = const [],
+    this.columnWidth = maxWidth,
   });
 
   static const maxWidth = 720.0;
@@ -15,6 +16,7 @@ class AppScaffold extends StatelessWidget {
   final Widget title;
   final Widget body;
   final List<Widget> actions;
+  final double columnWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -25,6 +27,7 @@ class AppScaffold extends StatelessWidget {
       appBar: PreferredSize(
         preferredSize: Size.fromHeight(kToolbarHeight + top),
         child: _Column(
+          columnWidth,
           AppBar(
             titleSpacing: gutter,
             actionsPadding: EdgeInsetsDirectional.only(
@@ -35,23 +38,27 @@ class AppScaffold extends StatelessWidget {
           ),
         ),
       ),
-      body: _Column(ColoredBox(color: AppColors.sheet, child: body)),
+      body: _Column(
+        columnWidth,
+        ColoredBox(color: AppColors.sheet, child: body),
+      ),
     );
   }
 }
 
 class _Column extends StatelessWidget {
-  const _Column(this.child);
+  const _Column(this.maxWidth, this.child);
 
+  final double maxWidth;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth < AppScaffold.maxWidth
+        final width = constraints.maxWidth < maxWidth
             ? constraints.maxWidth
-            : AppScaffold.maxWidth;
+            : maxWidth;
         return Align(
           alignment: Alignment.topCenter,
           child: SizedBox(

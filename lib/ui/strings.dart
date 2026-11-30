@@ -2,6 +2,7 @@ import '../domain/app_settings.dart';
 import '../domain/byte_format.dart';
 import '../domain/download_errors.dart';
 import '../domain/download_status.dart';
+import '../domain/transfer_time.dart';
 
 abstract final class Fa {
   static const appName = 'مدیر دانلود';
@@ -87,6 +88,16 @@ abstract final class Fa {
   static const remoteEmpty = 'صف این دستگاه خالی است';
   static const refresh = 'تازه‌سازی';
   static const torrentFile = 'فایل تورنت';
+  static const estimating = 'در حال محاسبه';
+  static const percentWord = 'درصد';
+  static const transferQueue = 'صف انتقال';
+  static const columnName = 'نام فایل';
+  static const columnStatus = 'وضعیت';
+  static const columnProgress = 'پیشرفت';
+  static const columnSize = 'حجم';
+  static const columnSpeed = 'سرعت';
+  static const columnTime = 'زمان';
+  static const columnAction = 'عمل';
 }
 
 abstract final class En {
@@ -174,6 +185,16 @@ abstract final class En {
   static const listenFailed = 'Listening on the network failed';
   static const remoteEmpty = 'This device’s queue is empty';
   static const refresh = 'Refresh';
+  static const estimating = 'Estimating';
+  static const percentWord = 'percent';
+  static const transferQueue = 'Transfer queue';
+  static const columnName = 'File';
+  static const columnStatus = 'Status';
+  static const columnProgress = 'Progress';
+  static const columnSize = 'Size';
+  static const columnSpeed = 'Speed';
+  static const columnTime = 'Time';
+  static const columnAction = 'Action';
 }
 
 class AppCopy {
@@ -282,8 +303,33 @@ class AppCopy {
   String get remoteEmpty => isPersian ? Fa.remoteEmpty : En.remoteEmpty;
   String get refresh => isPersian ? Fa.refresh : En.refresh;
   String get torrentFile => isPersian ? Fa.torrentFile : En.torrentFile;
+  String get estimating => isPersian ? Fa.estimating : En.estimating;
+  String get percentWord => isPersian ? Fa.percentWord : En.percentWord;
+  String get transferQueue => isPersian ? Fa.transferQueue : En.transferQueue;
+  String get columnName => isPersian ? Fa.columnName : En.columnName;
+  String get columnStatus => isPersian ? Fa.columnStatus : En.columnStatus;
+  String get columnProgress =>
+      isPersian ? Fa.columnProgress : En.columnProgress;
+  String get columnSize => isPersian ? Fa.columnSize : En.columnSize;
+  String get columnSpeed => isPersian ? Fa.columnSpeed : En.columnSpeed;
+  String get columnTime => isPersian ? Fa.columnTime : En.columnTime;
+  String get columnAction => isPersian ? Fa.columnAction : En.columnAction;
 
   String digits(String value) => isPersian ? toPersianDigits(value) : value;
+
+  String remainingLine(Duration? remaining) {
+    if (remaining == null) return estimating;
+    final length = formatDuration(remaining, persian: isPersian);
+    if (isPersian) return 'مانده $length';
+    return '$length left';
+  }
+
+  String finishedLine(DateTime completedAt, Duration took) {
+    final clock = formatClock(completedAt, persian: isPersian);
+    final length = formatDuration(took, persian: isPersian);
+    if (isPersian) return 'تمام‌شده $clock · $length';
+    return 'Completed $clock · $length';
+  }
 
   String percent(int value) => '${digits('$value')}${isPersian ? '٪' : '%'}';
 

@@ -244,4 +244,34 @@ void main() {
     expect(stored.single.fileName, 'نمونه');
     await database.close();
   });
+
+  test('start and completion timestamps round-trip', () async {
+    final database = AppDatabase.memory();
+    final tasks = TaskRepository(database);
+    final started = DateTime.utc(2026, 11, 30, 10);
+    final finished = DateTime.utc(2026, 11, 30, 10, 3);
+    await tasks.upsert(
+      DownloadTask(
+        id: 'done',
+        url: 'https://example.com/done.zip',
+        fileName: 'done.zip',
+        directory: 'path:C:/Downloads',
+        status: DownloadStatus.completed,
+        bytesReceived: 8,
+        totalBytes: 8,
+        etag: null,
+        lastModified: null,
+        resumable: false,
+        errorMessage: null,
+        createdAt: started,
+        updatedAt: finished,
+        startedAt: started,
+        completedAt: finished,
+      ),
+    );
+    final stored = await TaskRepository(database).all();
+    expect(stored.single.startedAt!.isAtSameMomentAs(started), isTrue);
+    expect(stored.single.completedAt!.isAtSameMomentAs(finished), isTrue);
+    await database.close();
+  });
 }
